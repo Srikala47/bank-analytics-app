@@ -373,6 +373,50 @@ h1, h2, h3, h4 { font-family: 'Poppins', sans-serif !important; letter-spacing: 
 [data-baseweb="radio"]:has(input:checked) > div:first-child > div { background:#fff !important; }
 [data-testid="stSidebar"] [data-testid="stExpander"] summary { background:#fff !important; }
 .pfc-sub { min-height:1.2em; }
+/* ---------- Bold headings everywhere ---------- */
+[data-testid="stMain"] h1, [data-testid="stMain"] h2, [data-testid="stMain"] h3, [data-testid="stMain"] h4 {
+  font-family:'Poppins',sans-serif !important; font-weight:800 !important; letter-spacing:-.03em; }
+.hero h1 { font-weight:800 !important; font-size:2.3rem !important; }
+.sec-title { font-weight:800 !important; font-size:1.4rem !important; letter-spacing:-.02em; margin:6px 0 16px !important;
+  display:flex; align-items:center; gap:10px; }
+.sec-count { font-family:'Inter',sans-serif; font-weight:600; font-size:.78rem; color:#155e59; background:#e8f3f1;
+  border-radius:999px; padding:3px 10px; letter-spacing:0; }
+.sec-title2, .tile-title, .tick-sym, .pfc-name, .insight .ttl, .guide .gt, .input-heading { font-weight:800 !important; }
+
+/* ---------- Home tiles: bigger and roomier ---------- */
+[class*="st-key-tile_"] { padding:28px 26px 22px !important; min-height:290px; border-radius:20px !important;
+  transition:transform .18s ease, box-shadow .18s ease; gap:6px; }
+[class*="st-key-tile_"]:hover { transform:translateY(-4px); box-shadow:0 16px 34px rgba(16,36,58,.13) !important; }
+.tile-title { font-size:1.55rem !important; margin:2px 0 10px !important; letter-spacing:-.02em; }
+.tile-desc { font-size:1rem !important; line-height:1.6; min-height:3.4rem !important; }
+.tile-stat { font-size:.9rem !important; padding:6px 12px !important; margin:14px 0 10px !important; }
+[class*="st-key-tile_"] .stButton button { min-height:50px; font-size:1rem; }
+.tick { padding:20px 20px 14px !important; border-radius:18px !important; }
+[class*="st-key-quick_"] .stButton button { min-height:58px; border-radius:14px !important; border:1px solid #cbd7e2 !important;
+  background:#fff !important; box-shadow:0 4px 14px rgba(16,36,58,.05); transition:all .18s ease; }
+[class*="st-key-quick_"] .stButton button p { font-weight:700 !important; font-size:1.02rem !important; color:#15354a !important; }
+[class*="st-key-quick_"] .stButton button:hover { border-color:#16827b !important; background:#e8f3f1 !important;
+  transform:translateY(-2px); }
+
+/* ---------- Folder sub-cards (every folder) ---------- */
+[class*="st-key-sub_"] { background:#fff; border:1px solid #dce5ed; border-radius:20px; padding:24px 24px 20px;
+  min-height:250px; box-shadow:0 6px 18px rgba(16,36,58,.06); position:relative; overflow:hidden;
+  transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease; gap:4px; }
+[class*="st-key-sub_"]::before { content:""; position:absolute; left:0; top:0; bottom:0; width:5px;
+  background:linear-gradient(180deg,#16827b,#4ba99c); }
+[class*="st-key-sub_"]:hover { transform:translateY(-4px); border-color:#9fd0c8; box-shadow:0 16px 34px rgba(16,36,58,.12); }
+.sub-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+.sub-num { width:40px; height:40px; border-radius:12px; background:#e8f3f1; color:#16827b; font-family:'Poppins',sans-serif;
+  font-weight:800; display:flex; align-items:center; justify-content:center; font-size:.95rem; }
+.sub-tag { font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; color:#7a8a99; font-weight:600; }
+.sub-title { font-family:'Poppins',sans-serif; font-weight:800; font-size:1.3rem; color:#0b1a26; letter-spacing:-.02em;
+  margin-bottom:6px; }
+.sub-desc { color:#4b5d6e; font-size:.95rem; line-height:1.55; min-height:3rem; margin-bottom:14px; }
+[class*="st-key-sub_"] .stButton button { min-height:46px; border-radius:12px !important; background:#fff !important;
+  border:1.5px solid #16827b !important; transition:all .18s ease; }
+[class*="st-key-sub_"] .stButton button p { color:#16827b !important; font-weight:700 !important; }
+[class*="st-key-sub_"]:hover .stButton button { background:#16827b !important; }
+[class*="st-key-sub_"]:hover .stButton button p { color:#fff !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -410,6 +454,9 @@ def insight(title: str, bullets: list[str], how: str | None = None):
 
 
 def chart(fig, height=440):
+    t = fig.layout.title.text
+    if t and not str(t).startswith("<b>"):
+        fig.update_layout(title=dict(text=f"<b>{t}</b>", font=dict(size=17, family="Poppins, sans-serif")))
     fig.update_layout(height=height, template="plotly_white", margin=dict(l=10, r=10, t=50, b=10),
                       font=dict(family="Inter, sans-serif", color="#17212b", size=13), legend_title=None,
                       paper_bgcolor="#ffffff", plot_bgcolor="#f5f7fa",
@@ -715,7 +762,7 @@ def page_home():
         ("algo", "Algorithmic Trading", "Trading signals, strategy backtests and performance vs buy-and-hold.",
          f"{len(an.STRATEGY_DEFAULTS)} strategies × {len(BANKS)} banks"),
     ]
-    cols = st.columns(3, gap="medium")
+    cols = st.columns(3, gap="large")
     for col, (sec, title, desc, stat) in zip(cols, tiles):
         with col:
             with st.container(key=f"tile_{sec}"):
@@ -725,11 +772,12 @@ def page_home():
 
     # ---- Quick links ----
     st.write("")
-    q1, q2, _ = st.columns([1, 1, 2])
+    st.markdown('<div style="height:14px"></div><div class="sec-title">More</div>', unsafe_allow_html=True)
+    q1, q2, _ = st.columns([1, 1, 1], gap="large")
     with q1.container(key="quick_data"):
-        st.button("Data & EDA", key="home_data", on_click=nav, args=("data",), width="stretch")
+        st.button("Data & EDA  →", key="home_data", on_click=nav, args=("data",), width="stretch")
     with q2.container(key="quick_compare"):
-        st.button("1Y vs 5Y comparison", key="home_compare", on_click=nav, args=("compare",), width="stretch")
+        st.button("1Y vs 5Y comparison  →", key="home_compare", on_click=nav, args=("compare",), width="stretch")
 
 
 # ===========================================================================
@@ -738,9 +786,20 @@ def page_home():
 def page_folder(sec: str):
     icon, title, desc = SECTIONS[sec]
     hero(title, desc, crumb=f"Home  ›  {title}")
-    st.markdown("### Choose what to view")
-    items = [("", l, d, [], (sec, k), "View  →") for k, l, d in VIEWS[sec]]
-    card_grid(items, cols=3, prefix=sec)
+    items = VIEWS[sec]
+    st.markdown(f'<div class="sec-title">Choose what to view <span class="sec-count">{len(items)} views</span></div>',
+                unsafe_allow_html=True)
+    for row in range(0, len(items), 3):
+        cols = st.columns(3, gap="large")
+        for j, (col, (k, l, d)) in enumerate(zip(cols, items[row:row + 3])):
+            with col:
+                with st.container(key=f"sub_{sec}_{k}"):
+                    st.markdown(f'<div class="sub-top"><span class="sub-num">{row + j + 1:02d}</span>'
+                                f'<span class="sub-tag">{title}</span></div>'
+                                f'<div class="sub-title">{l}</div><div class="sub-desc">{d}</div>',
+                                unsafe_allow_html=True)
+                    st.button("Open  →", key=f"card_{sec}_{k}", on_click=nav, args=(sec, k), width="stretch")
+        st.markdown('<div style="height:22px"></div>', unsafe_allow_html=True)
 
 
 # ===========================================================================
