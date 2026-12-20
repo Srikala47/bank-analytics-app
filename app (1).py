@@ -1,0 +1,1129 @@
+"""
+PSU Bank Stocks – Financial Analytics App
+Portfolio Optimisation · ARDL · Algorithmic Trading  (1-Year & 5-Year)
+
+Navigation works like a folder explorer: open a folder in the sidebar, then
+click an item to see one chart at a time with an auto-generated summary.
+Run locally:   streamlit run app.py
+"""
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+import streamlit as st
+from plotly.subplots import make_subplots
+
+import analytics as an
+
+st.set_page_config(page_title="PSU Bank Analytics", page_icon="🏦", layout="wide",
+                   initial_sidebar_state="expanded")
+
+# ---------------------------------------------------------------------------
+# CONFIG
+# ---------------------------------------------------------------------------
+DEFAULT_TICKERS = ["CENTRALBK.NS", "IOB.NS", "CANBK.NS", "UCOBANK.NS"]
+APP_TITLE = "PSU Bank Analytics"
+APP_SUBTITLE = "Financial Analytics Project · NMIMS Bengaluru"
+PERIODS = {"1 Year": 1, "5 Years": 5}
+BUNDLED = Path(__file__).parent / "data" / "prices_5y.csv"
+COLORS = ["#167d8d", "#d49a35", "#5276b8", "#c65d65", "#8064a2", "#64748b"]
+ARDL_FORMS = ["Log returns (stationary)", "Log prices (levels)"]
+
+# Folder structure: section -> (icon, title, short description)
+SECTIONS = {
+    "data": ("", "Data & EDA", "Prices, returns, risk, correlation and drawdowns for the four banks."),
+    "portfolio": ("", "Portfolio Optimisation", "Markowitz mean-variance: Max Sharpe, Min Variance, efficient frontier."),
+    "ardl": ("", "ARDL Model", "How one bank's returns depend on its own past and on the other banks."),
+    "algo": ("", "Algorithmic Trading", "Rule-based strategies backtested against buy-and-hold."),
+    "compare": ("", "1Y vs 5Y", "Every analysis side by side for both time windows."),
+}
+# Items inside each folder: (key, label, description)
+VIEWS = {
+    "data": [
+        ("prices", "Price trend", "How each bank's share price moved"),
+        ("stats", "Risk–return table", "Return, volatility, Sharpe, drawdown"),
+        ("corr", "Correlation", "How closely the banks move together"),
+        ("dist", "Return distribution", "Spread and extremes of daily returns"),
+        ("dd", "Drawdowns", "Falls from previous peaks"),
+        ("download", "Download data", "Get the price data as CSV"),
+    ],
+    "portfolio": [
+        ("frontier", "Efficient frontier", "Best possible risk–return trade-offs"),
+        ("weights", "Optimal weights", "How much to put in each bank"),
+        ("scorecard", "Portfolio scorecard", "Return, risk and Sharpe compared"),
+        ("growth", "Growth of ₹1", "How each portfolio would have grown"),
+        ("inputs", "Model inputs", "Expected returns and covariance matrix"),
+    ],
+    "ardl": [
+        ("adf", "Stationarity test", "ADF unit-root test on prices and returns"),
+        ("model", "Model & coefficients", "Selected lags and what is significant"),
+        ("fit", "Actual vs fitted", "How well the model tracks the data"),
+        ("diag", "Diagnostics", "Residual checks for a valid model"),
+        ("bounds", "Bounds test", "Is there a long-run relationship?"),
+        ("output", "Full output", "Complete statsmodels summary"),
+    ],
+    "algo": [
+        ("signals", "Price & signals", "Where the strategy bought and sold"),
+        ("equity", "Equity curve", "Strategy vs buy-and-hold growth"),
+        ("drawdown", "Drawdown", "Worst losses along the way"),
+        ("metrics", "Performance metrics", "Return, Sharpe, win rate and more"),
+        ("trades", "Trade log", "Every round-trip trade"),
+        ("scoreboard", "Strategy scoreboard", "All strategies on all four banks"),
+        ("heatmap", "Parameter heat-map", "How sensitive results are to settings"),
+    ],
+    "compare": [
+        ("risk", "Risk & return", "Returns and risk in both windows"),
+        ("weights", "Portfolio weights", "How optimal weights shift"),
+        ("ardl", "ARDL results", "Model fit for each bank, both windows"),
+        ("trading", "Trading results", "Strategy returns in both windows"),
+    ],
+}
+
+# ---------------------------------------------------------------------------
+# STYLING
+# ---------------------------------------------------------------------------
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600&display=swap');
+html, body, .stApp, .stMarkdown, p, li, label, input, button { font-family: 'Inter', sans-serif; }
+h1, h2, h3, h4 { font-family: 'Poppins', sans-serif !important; letter-spacing: -0.01em; }
+.stApp { background: #f4f6fb; }
+.block-container { padding-top: 1.4rem; padding-bottom: 3rem; max-width: 1280px; }
+#MainMenu, footer { visibility: hidden; }
+
+/* ---------- Sidebar ---------- */
+[data-testid="stSidebar"] { background: linear-gradient(180deg, #0b1f4b 0%, #10296a 60%, #163a8c 100%); }
+[data-testid="stSidebar"] * { color: #e7edff; }
+[data-testid="stSidebar"] .stButton button {
+  width: 100%; justify-content: flex-start; text-align: left; background: transparent;
+  border: 1px solid rgba(255,255,255,0.10); border-radius: 12px; padding: 0.55rem 0.9rem;
+  font-weight: 500; transition: all .15s ease; }
+[data-testid="stSidebar"] .stButton button:hover { background: rgba(255,255,255,0.10); border-color: rgba(255,255,255,0.35); }
+[data-testid="stSidebar"] .stButton button p { color: #e7edff; }
+[data-testid="stSidebar"] button[kind="primary"], [data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] {
+  background: linear-gradient(90deg, #fbbf24, #f97316) !important; border: none !important; }
+[data-testid="stSidebar"] button[kind="primary"] p, [data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] p {
+  color: #0b1f4b !important; font-weight: 700; }
+[data-testid="stSidebar"] [data-testid="stColumn"] .stButton button,
+[data-testid="stSidebar"] [data-testid="column"] .stButton button { border: none; padding: 0.35rem 0.75rem; font-size: 0.86rem; }
+[data-testid="stSidebar"] [data-testid="stExpander"] { background: #ffffff; border-radius: 12px; border: none; }
+[data-testid="stSidebar"] [data-testid="stExpander"] * { color: #0b1f4b !important; }
+.brand { padding: 6px 4px 14px; border-bottom: 1px solid rgba(255,255,255,0.12); margin-bottom: 12px; }
+.brand .logo { font-size: 2rem; }
+.brand .name { font-family: 'Poppins', sans-serif; font-size: 1.35rem; font-weight: 700; color: #fff; }
+.brand .sub { font-size: 0.78rem; color: #a9b8e8 !important; }
+.nav-label { font-size: 0.72rem; letter-spacing: .12em; color: #8fa3dd !important; margin: 14px 0 6px 4px; font-weight: 600; }
+
+/* ---------- Hero ---------- */
+.hero { background: linear-gradient(120deg, #0b1f4b 0%, #1e40af 55%, #0ea5e9 100%); border-radius: 22px;
+  padding: 26px 32px; color: #fff; box-shadow: 0 12px 32px rgba(30,64,175,.25); margin-bottom: 20px; }
+.hero h1 { color: #fff !important; margin: 0; font-size: 2rem; line-height: 1.2; }
+.hero p { color: #dbeafe; margin: 6px 0 0; font-size: 1rem; }
+.badge { display: inline-block; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.30);
+  padding: 4px 12px; border-radius: 999px; font-size: .78rem; margin: 14px 6px 0 0; color: #fff; }
+.crumb { font-size: .85rem; color: #bfdbfe; margin-bottom: 6px; }
+
+/* ---------- Cards ---------- */
+.card { background: #fff; border-radius: 18px; padding: 20px 20px 14px; border: 1px solid #e5e9f2;
+  box-shadow: 0 4px 16px rgba(15,23,42,.05); min-height: 205px; position: relative; overflow: hidden; }
+.card:before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 5px;
+  background: linear-gradient(90deg, #2563eb, #0ea5e9); }
+.card .icon { font-size: 2rem; }
+.card .title { font-family: 'Poppins', sans-serif; font-weight: 600; font-size: 1.1rem; color: #0f172a; margin: 6px 0 4px; }
+.card .desc { color: #475569; font-size: .9rem; margin-bottom: 10px; }
+.chip { display: inline-block; background: #eef2ff; color: #3730a3; border-radius: 999px; padding: 2px 10px;
+  font-size: .72rem; margin: 0 4px 4px 0; }
+.mini { background: #fff; border: 1px solid #e5e9f2; border-radius: 14px; padding: 14px 16px; min-height: 92px; }
+.mini .t { font-weight: 600; color: #0f172a; } .mini .d { color: #64748b; font-size: .85rem; }
+
+/* ---------- Insight box ---------- */
+.insight { background: linear-gradient(135deg, #f0f9ff 0%, #eef2ff 100%); border-left: 5px solid #2563eb;
+  border-radius: 16px; padding: 16px 22px; margin: 10px 0 18px; }
+.insight .ttl { font-family: 'Poppins', sans-serif; font-weight: 600; color: #1e3a8a; margin-bottom: 6px; font-size: 1.02rem; }
+.insight ul { margin: 0; padding-left: 1.1rem; } .insight li { margin: 4px 0; color: #1e293b; }
+.insight .how { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #c7d2fe; color: #475569; font-size: .9rem; }
+
+/* ---------- Metrics, buttons, tables ---------- */
+[data-testid="stMetric"] { background: #fff; border: 1px solid #e5e9f2; border-radius: 16px; padding: 14px 18px;
+  box-shadow: 0 3px 12px rgba(15,23,42,.05); }
+[data-testid="stMetricLabel"] p { color: #64748b !important; font-weight: 500; }
+[data-testid="stMetricValue"] { color: #0f172a !important; font-family: 'Poppins', sans-serif; }
+[data-testid="stMain"] .stButton button, section.main .stButton button, [data-testid="stMain"] .stDownloadButton button {
+  border-radius: 12px; border: 1px solid #c7d2fe; background: #fff; color: #1e3a8a; font-weight: 600; }
+[data-testid="stMain"] .stButton button:hover { background: #eef2ff; border-color: #6366f1; }
+[data-testid="stMain"] button[kind="primary"], [data-testid="stMain"] button[data-testid="stBaseButton-primary"] {
+  background: linear-gradient(90deg, #2563eb, #0ea5e9) !important; color: #fff !important; border: none !important; }
+[data-testid="stMain"] button[kind="primary"] p, [data-testid="stMain"] button[data-testid="stBaseButton-primary"] p { color: #fff !important; }
+[data-testid="stPlotlyChart"], [data-testid="stDataFrame"] { background: #fff; border-radius: 16px; padding: 8px;
+  border: 1px solid #e5e9f2; box-shadow: 0 3px 12px rgba(15,23,42,.04); }
+[data-testid="stMain"] [data-testid="stExpander"] { background: #fff; border-radius: 14px; border: 1px solid #e5e9f2; }
+
+/* Refined editorial finance theme */
+.stApp { background: #f3f6fa; }
+[data-testid="stSidebar"] { background: linear-gradient(180deg,#10243a 0%,#18344d 100%); }
+[data-testid="stSidebar"] button[kind="primary"], [data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] {
+ background: #c6e9e3 !important; border: 1px solid #c6e9e3 !important; }
+[data-testid="stSidebar"] button[kind="primary"] p, [data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] p { color:#123c3a !important; }
+.brand .name { font-size:1.4rem; letter-spacing:-.035em; }
+.brand .sub { color:#b5cbd8 !important; }
+.hero { background:linear-gradient(115deg,#10243a 0%,#194b60 58%,#197d79 100%); box-shadow:0 12px 30px rgba(16,36,58,.16); padding:32px; border-radius:20px; }
+.hero h1 { letter-spacing:-.045em; font-size:2.15rem; }
+.hero p,.crumb { color:#d2e8ed; }
+.badge { background:rgba(255,255,255,.10); border-color:rgba(255,255,255,.22); }
+.card { min-height:155px; padding:22px; border-radius:16px; border:1px solid #dce5ed; box-shadow:0 5px 18px rgba(16,36,58,.06); }
+.card:before { height:4px; background:linear-gradient(90deg,#147d80,#4ba99c); }
+.card .title { color:#15354a; font-size:1.15rem; margin:4px 0 8px; }
+.card .desc { color:#52677a; }
+.chip { background:#e8f3f1; color:#245c5a; }
+.insight { background:#eaf5f3; border-left-color:#16827b; }
+.insight .ttl { color:#155e59; }
+[data-testid="stMetric"] { border:1px solid #dce5ed; border-radius:16px; }
+[data-testid="stMetricValue"] { color:#15354a !important; }
+[data-testid="stMain"] .stButton button, section.main .stButton button { border-color:#c6d9df; color:#17495a; }
+[data-testid="stMain"] button[kind="primary"], [data-testid="stMain"] button[data-testid="stBaseButton-primary"] { background:linear-gradient(90deg,#176b76,#16877f) !important; }
+[data-testid="stMain"] .stButton button:hover { border-color:#16827b; background:#e8f3f1; }
+</style>
+""", unsafe_allow_html=True)
+
+
+# ---------------------------------------------------------------------------
+# HELPERS
+# ---------------------------------------------------------------------------
+def label(t: str) -> str:
+    return t.replace(".NS", "").replace(".BO", "").strip()
+
+
+def inr(x: float) -> str:
+    """Indian digit grouping: 123456.7 -> ₹1,23,457"""
+    neg, s = x < 0, str(abs(int(round(x))))
+    if len(s) > 3:
+        head, tail = s[:-3], s[-3:]
+        head = ",".join([head[max(i - 2, 0):i] for i in range(len(head), 0, -2)][::-1])
+        s = head + "," + tail
+    return ("-" if neg else "") + "₹" + s
+
+
+def style(df: pd.DataFrame, pct_cols=(), num_cols=(), money_cols=()):
+    fmt = {c: "{:.2%}" for c in pct_cols if c in df.columns}
+    fmt.update({c: "{:.3f}" for c in num_cols if c in df.columns})
+    fmt.update({c: "₹{:,.2f}" for c in money_cols if c in df.columns})
+    return df.style.format(fmt, na_rep="–")
+
+
+def insight(title: str, bullets: list[str], how: str | None = None):
+    html = f'<div class="insight"><div class="ttl">{title}</div><ul>'
+    html += "".join(f"<li>{b}</li>" for b in bullets) + "</ul>"
+    if how:
+        html += f'<div class="how"><b>How to read it:</b> {how}</div>'
+    st.markdown(html + "</div>", unsafe_allow_html=True)
+
+
+def chart(fig, height=440):
+    fig.update_layout(height=height, template="plotly_white", margin=dict(l=10, r=10, t=50, b=10),
+                      font=dict(family="Inter, sans-serif"), legend_title=None,
+                      paper_bgcolor="rgba(0,0,0,0)")
+    st.plotly_chart(fig, width="stretch")
+
+
+def nav(section: str, view: str | None = None):
+    st.session_state.section, st.session_state.view = section, view
+
+
+def init(key, value):
+    if key not in st.session_state:
+        st.session_state[key] = value
+
+
+# Keep widget values when you move between folders (Streamlit otherwise forgets them)
+for _k in [k for k in st.session_state.keys() if str(k).startswith("p_")]:
+    st.session_state[_k] = st.session_state[_k]
+
+init("section", "home")
+init("view", None)
+init("p_period", "1 Year")
+init("p_rf", 6.5)
+init("p_tickers", ", ".join(DEFAULT_TICKERS))
+init("p_source", "Live – Yahoo Finance")
+
+
+# ---------------------------------------------------------------------------
+# CACHED DATA & ANALYTICS
+# ---------------------------------------------------------------------------
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def load_yahoo(tickers: tuple) -> pd.DataFrame:
+    import yfinance as yf
+    raw = yf.download(list(tickers), period="5y", interval="1d",
+                      auto_adjust=True, progress=False, threads=False)
+    if raw is None or raw.empty:
+        raise ValueError("Yahoo Finance returned no data.")
+    close = raw["Close"] if isinstance(raw.columns, pd.MultiIndex) else \
+        raw[["Close"]].rename(columns={"Close": tickers[0]})
+    close = close.reindex(columns=list(tickers))
+    missing = [t for t in tickers if close[t].isna().all()]
+    if missing:
+        raise ValueError(f"No data for: {', '.join(missing)}")
+    return an.clean_prices(close)
+
+
+def load_csv(src) -> pd.DataFrame:
+    df = pd.read_csv(src)
+    date_col = next((c for c in df.columns if c.lower() in ("date", "datetime")), df.columns[0])
+    return an.clean_prices(df.set_index(date_col))
+
+
+@st.cache_data(show_spinner=False)
+def c_stats(prices, rf):
+    return an.summary_stats(prices, rf)
+
+
+@st.cache_data(show_spinner="Optimising portfolios…")
+def c_portfolio(prices, rf, max_w, n_sims):
+    return an.portfolio_analysis(prices, rf, max_w, n_sims)
+
+
+@st.cache_data(show_spinner=False)
+def c_scoreboard(prices, cost_bps, rf):
+    return an.strategy_scoreboard(prices, cost_bps, rf)
+
+
+@st.cache_data(show_spinner="Selecting lag order and fitting ARDL…")
+def c_ardl(df, dep, exogs, maxlag, maxorder, ic):
+    return an.run_ardl(df, dep, list(exogs), maxlag, maxorder, ic)
+
+
+@st.cache_data(show_spinner="Running bounds test…")
+def c_bounds(df, dep, exogs, order):
+    return an.ardl_bounds_test(df, dep, list(exogs), order, case=3)
+
+
+@st.cache_data(show_spinner=False)
+def c_adf(series_map_df):
+    return an.adf_table({c: series_map_df[c] for c in series_map_df.columns})
+
+
+@st.cache_data(show_spinner="Testing parameter combinations…")
+def c_grid(price, cost_bps, rf, years):
+    longs = range(20, 201, 20) if years == 5 else range(20, 121, 10)
+    return an.sma_grid(price, range(5, 51, 5), longs, cost_bps, rf)
+
+
+# ---------------------------------------------------------------------------
+# SIDEBAR — brand, window, folder explorer, settings
+# ---------------------------------------------------------------------------
+with st.sidebar:
+    st.markdown(f'<div class="brand"><div class="name">{APP_TITLE}</div>'
+                f'<div class="sub">{APP_SUBTITLE}</div></div>', unsafe_allow_html=True)
+    st.radio("Analysis window", list(PERIODS), key="p_period", horizontal=True)
+
+    st.markdown('<div class="nav-label">EXPLORE</div>', unsafe_allow_html=True)
+    st.button("Home", key="nav_home", on_click=nav, args=("home",), width="stretch",
+              type="primary" if st.session_state.section == "home" else "secondary")
+    for sec, (icon, title, _) in SECTIONS.items():
+        is_open = st.session_state.section == sec
+        st.button(title, key=f"nav_{sec}", on_click=nav, args=(sec,),
+                  width="stretch", type="primary" if is_open and st.session_state.view is None else "secondary")
+        if is_open:
+            for vk, vlabel, _ in VIEWS[sec]:
+                _, col = st.columns([0.1, 0.9])
+                col.button(vlabel, key=f"nav_{sec}_{vk}", on_click=nav, args=(sec, vk), width="stretch",
+                           type="primary" if st.session_state.view == vk else "secondary")
+
+    st.markdown('<div class="nav-label">SETTINGS</div>', unsafe_allow_html=True)
+    with st.expander("Data & assumptions"):
+        st.text_input("Yahoo Finance tickers", key="p_tickers",
+                      help="NSE tickers end in .NS, separated by commas.")
+        st.radio("Data source", ["Live – Yahoo Finance", "Bundled CSV in repo", "Upload CSV"], key="p_source")
+        upload = st.file_uploader("CSV: Date + one column per bank", type="csv") \
+            if st.session_state.p_source == "Upload CSV" else None
+        st.number_input("Risk-free rate (% p.a.)", 0.0, 15.0, step=0.25, key="p_rf",
+                        help="Current 91-day T-bill or 10-yr G-sec yield.")
+
+# ---------------------------------------------------------------------------
+# LOAD DATA
+# ---------------------------------------------------------------------------
+tickers = tuple(t.strip().upper() for t in st.session_state.p_tickers.split(",") if t.strip())
+source = st.session_state.p_source
+prices_all, data_note = None, ""
+try:
+    if source == "Live – Yahoo Finance":
+        with st.spinner("Downloading 5 years of daily prices…"):
+            prices_all = load_yahoo(tickers)
+        data_note = "Live · Yahoo Finance"
+    elif source == "Bundled CSV in repo":
+        prices_all, data_note = load_csv(BUNDLED), "Bundled CSV"
+    else:
+        if upload is None:
+            st.info("⬅️ Upload a CSV in Settings to continue.")
+            st.stop()
+        prices_all, data_note = load_csv(upload), "Uploaded CSV"
+except Exception as e:
+    if source == "Live – Yahoo Finance" and BUNDLED.exists():
+        st.toast("Live download failed — using the bundled CSV.", icon="⚠️")
+        prices_all, data_note = load_csv(BUNDLED), "Bundled CSV (fallback)"
+    else:
+        st.error(f"Could not load data: {e}")
+        st.stop()
+
+prices_all = prices_all.rename(columns=label)
+BANKS = list(prices_all.columns)
+period_label = st.session_state.p_period
+years = PERIODS[period_label]
+rf = st.session_state.p_rf / 100
+prices = an.slice_years(prices_all, years)
+data_by_period = {k: an.slice_years(prices_all, v) for k, v in PERIODS.items()}
+color_map = {b: COLORS[i % len(COLORS)] for i, b in enumerate(BANKS)}
+win = period_label.lower()
+
+# defaults that depend on the banks
+for k, v in {"p_maxw": 1.0, "p_nsims": 5000, "p_ardl_dep": BANKS[0], "p_ardl_form": ARDL_FORMS[0],
+             "p_ardl_p": 4, "p_ardl_q": 4, "p_ardl_ic": "aic", "p_algo_bank": BANKS[0],
+             "p_algo_strat": "SMA Crossover", "p_cost": 15.0, "p_capital": 100000,
+             "p_sma_s": 20, "p_sma_l": 50, "p_macd_f": 12, "p_macd_s": 26, "p_macd_sig": 9,
+             "p_rsi_n": 14, "p_rsi_lo": 30, "p_rsi_hi": 70, "p_bb_w": 20, "p_bb_k": 2.0,
+             "p_price_mode": "Rebased to 100", "p_sb_metric": "Total return"}.items():
+    init(k, v)
+if st.session_state.p_ardl_dep not in BANKS:
+    st.session_state.p_ardl_dep = BANKS[0]
+if st.session_state.p_algo_bank not in BANKS:
+    st.session_state.p_algo_bank = BANKS[0]
+_others = [b for b in BANKS if b != st.session_state.p_ardl_dep]
+_saved_x = [x for x in st.session_state.get("p_ardl_x", []) if x in _others]
+st.session_state.p_ardl_x = _saved_x or _others
+
+
+# ---------------------------------------------------------------------------
+# PAGE CHROME
+# ---------------------------------------------------------------------------
+def hero(title: str, subtitle: str, crumb: str | None = None):
+    badges = "".join(f'<span class="badge">{b}</span>' for b in [
+        f"{' · '.join(BANKS)}", f"{period_label}: {prices.index.min():%d %b %Y} → {prices.index.max():%d %b %Y}",
+        f"{len(prices)} trading days", f"{data_note}"])
+    c = f'<div class="crumb">{crumb}</div>' if crumb else ""
+    st.markdown(f'<div class="hero">{c}<h1>{title}</h1><p>{subtitle}</p>{badges}</div>', unsafe_allow_html=True)
+
+
+def view_header(sec: str, vk: str):
+    icon, title, _ = SECTIONS[sec]
+    vlabel, vdesc = next((l, d) for k, l, d in VIEWS[sec] if k == vk)
+    hero(vlabel, vdesc, crumb=f"Home  ›  {title}  ›  {vlabel}")
+
+
+def prev_next(sec: str, vk: str):
+    keys = [k for k, _, _ in VIEWS[sec]]
+    i = keys.index(vk)
+    st.write("")
+    c1, c2, c3 = st.columns([1, 1, 1])
+    if i > 0:
+        lbl = VIEWS[sec][i - 1][1]
+        c1.button(f"◀  {lbl}", key="prev", on_click=nav, args=(sec, keys[i - 1]), width="stretch")
+    c2.button(f"Back to {SECTIONS[sec][1]}", key="back", on_click=nav, args=(sec,), width="stretch")
+    if i < len(keys) - 1:
+        lbl = VIEWS[sec][i + 1][1]
+        c3.button(f"{lbl}  ▶", key="next", on_click=nav, args=(sec, keys[i + 1]), width="stretch", type="primary")
+
+
+def card_grid(items, cols=3, prefix=""):
+    """items: list of (icon, title, desc, chips, on_click args, button label)"""
+    for row in range(0, len(items), cols):
+        cs = st.columns(cols)
+        for c, it in zip(cs, items[row:row + cols]):
+            icon, title, desc, chips, args, btn = it
+            chip_html = "".join(f'<span class="chip">{ch}</span>' for ch in chips)
+            c.markdown(f'<div class="card"><div class="title">{title}</div>'
+                       f'<div class="desc">{desc}</div>{chip_html}</div>', unsafe_allow_html=True)
+            c.button(btn, key=f"card_{prefix}_{title}", on_click=nav, args=args, width="stretch")
+        st.write("")
+
+
+# ===========================================================================
+# HOME
+# ===========================================================================
+def page_home():
+    hero("PSU Bank Stocks: Portfolio, ARDL & Algo Trading",
+         "Open a folder to explore one analysis at a time. Switch between 1 Year and 5 Years in the sidebar.")
+    stats = c_stats(prices, rf)
+    rets = an.daily_returns(prices)
+    corr = rets.corr().values[np.triu_indices(len(BANKS), 1)].mean()
+    k = st.columns(4)
+    k[0].metric("Banks analysed", len(BANKS))
+    k[1].metric("Best performer", stats["Total return"].idxmax(), f"{stats['Total return'].max():+.1%}")
+    k[2].metric("Highest Sharpe", stats["Sharpe ratio"].idxmax(), f"{stats['Sharpe ratio'].max():.2f}")
+    k[3].metric("Avg. correlation", f"{corr:.2f}")
+    st.write("")
+    st.markdown("### Explore the analysis")
+    items = []
+    for sec, (icon, title, desc) in SECTIONS.items():
+        chips = [l for _, l, _ in VIEWS[sec][:4]]
+        items.append((icon, title, desc, chips, (sec,), "Open folder  →"))
+    card_grid(items, cols=3, prefix="home")
+
+    st.markdown("### Project deliverables")
+    d = st.columns(3)
+    for c, (t, ds) in zip(d, [("Portfolio Optimisation", "1Y ✔  ·  5Y ✔"), ("ARDL Model", "1Y ✔  ·  5Y ✔"),
+                              ("Algorithmic Trading", "1Y ✔  ·  5Y ✔")]):
+        c.markdown(f'<div class="mini"><div class="t">{t}</div><div class="d">{ds}<br>Integrated in this app '
+                   f'and deployed from GitHub</div></div>', unsafe_allow_html=True)
+    st.write("")
+    with st.expander("Method notes"):
+        st.markdown("""
+- Prices are **adjusted close** from Yahoo Finance (dividends and splits accounted for — e.g. Canara Bank's 1:5 split in 2024).
+- The 1-Year window is the last 12 months of the 5-Year download. Annualisation uses 252 trading days.
+- Backtests are **long-only** (delivery shorting isn't allowed in the Indian cash segment), trade on the **next day** to avoid look-ahead bias, and charge costs on every buy and sell.
+""")
+
+
+# ===========================================================================
+# FOLDER LANDING PAGE
+# ===========================================================================
+def page_folder(sec: str):
+    icon, title, desc = SECTIONS[sec]
+    hero(title, desc, crumb=f"Home  ›  {title}")
+    st.markdown("### Choose what to view")
+    items = [("", l, d, [], (sec, k), "View  →") for k, l, d in VIEWS[sec]]
+    card_grid(items, cols=3, prefix=sec)
+
+
+# ===========================================================================
+# DATA & EDA
+# ===========================================================================
+def page_data(v: str):
+    stats = c_stats(prices, rf)
+    rets = an.daily_returns(prices)
+
+    if v == "prices":
+        mode = st.radio("Show as", ["Rebased to 100", "Actual price (₹)"], key="p_price_mode", horizontal=True)
+        df = prices / prices.iloc[0] * 100 if mode.startswith("Rebased") else prices
+        fig = px.line(df, color_discrete_map=color_map, title=f"Share prices — {period_label}",
+                      labels={"value": "Index (start = 100)" if mode.startswith("Rebased") else "₹", "variable": ""})
+        fig.update_layout(hovermode="x unified")
+        chart(fig, 470)
+        tr = stats["Total return"].sort_values(ascending=False)
+        insight("What the chart says", [
+            f"<b>{tr.index[0]}</b> was the best performer over the {win} window (<b>{tr.iloc[0]:+.1%}</b>); "
+            f"<b>{tr.index[-1]}</b> was the weakest ({tr.iloc[-1]:+.1%}).",
+            f"₹1 lakh split equally across the four banks at the start would be worth about "
+            f"<b>{inr(1e5 * (1 + tr.mean()))}</b> now.",
+            f"The gap between best and worst is <b>{(tr.iloc[0] - tr.iloc[-1]) * 100:.0f} percentage points</b> — "
+            f"even within PSU banks, stock selection matters.",
+        ], "The rebased view starts every bank at 100, so you compare growth rather than price levels. "
+           "A line at 150 means the stock is up 50% since the start of the window.")
+
+    elif v == "stats":
+        st.dataframe(style(stats, pct_cols=["Total return", "CAGR", "Ann. return (mean)", "Ann. volatility", "Max drawdown"],
+                           num_cols=["Sharpe ratio", "Skewness", "Excess kurtosis"],
+                           money_cols=["Start price (₹)", "End price (₹)"]), width="stretch")
+        insight("Key takeaways", [
+            f"Best risk-adjusted return: <b>{stats['Sharpe ratio'].idxmax()}</b> (Sharpe {stats['Sharpe ratio'].max():.2f}).",
+            f"Most volatile: <b>{stats['Ann. volatility'].idxmax()}</b> ({stats['Ann. volatility'].max():.1%} a year); "
+            f"least volatile: <b>{stats['Ann. volatility'].idxmin()}</b> ({stats['Ann. volatility'].min():.1%}).",
+            f"Deepest fall from peak: <b>{stats['Max drawdown'].idxmin()}</b> ({stats['Max drawdown'].min():.1%}).",
+        ], f"CAGR is the yearly compounded growth. Sharpe = (return − {rf:.1%} risk-free) ÷ volatility; above 1 is good. "
+           "Positive excess kurtosis means more extreme days than a normal distribution would predict.")
+
+    elif v == "corr":
+        corr = rets.corr()
+        fig = px.imshow(corr, text_auto=".2f", color_continuous_scale="Blues", zmin=0, zmax=1,
+                        title="Correlation of daily returns", aspect="auto")
+        chart(fig, 460)
+        pairs = corr.where(np.triu(np.ones(corr.shape, dtype=bool), 1)).stack().dropna()
+        avg = pairs.mean()
+        insight("What the correlations tell us", [
+            f"Average correlation between the banks is <b>{avg:.2f}</b> — "
+            + ("high: these PSU banks tend to move together." if avg > 0.6 else
+               "moderate: there is some diversification benefit." if avg > 0.3 else "low: good diversification."),
+            f"Most similar pair: <b>{pairs.idxmax()[0]} & {pairs.idxmax()[1]}</b> ({pairs.max():.2f}); "
+            f"least similar: <b>{pairs.idxmin()[0]} & {pairs.idxmin()[1]}</b> ({pairs.min():.2f}).",
+            "PSU banks share common drivers — RBI rate decisions, government recapitalisation and disinvestment news, "
+            "and flows into the Nifty PSU Bank index — which keeps correlations high.",
+        ], "1 means the two stocks always move together, 0 means unrelated. Lower correlation = more diversification.")
+
+    elif v == "dist":
+        fig = px.box(rets.melt(var_name="Bank", value_name="Daily return"), x="Bank", y="Daily return",
+                     color="Bank", color_discrete_map=color_map, title="Distribution of daily returns")
+        fig.update_layout(showlegend=False, yaxis_tickformat=".1%")
+        chart(fig, 460)
+        worst_bank = rets.min().idxmin()
+        best_bank = rets.max().idxmax()
+        insight("What the distribution shows", [
+            f"Worst single day: <b>{worst_bank}</b> fell <b>{rets[worst_bank].min():.1%}</b> on "
+            f"{rets[worst_bank].idxmin():%d %b %Y}.",
+            f"Best single day: <b>{best_bank}</b> rose <b>{rets[best_bank].max():.1%}</b> on "
+            f"{rets[best_bank].idxmax():%d %b %Y}.",
+            f"Widest spread of daily moves: <b>{rets.std().idxmax()}</b>. "
+            f"Excess kurtosis ranges from {stats['Excess kurtosis'].min():.1f} to {stats['Excess kurtosis'].max():.1f} — "
+            "fat tails, so big moves happen more often than a bell curve suggests.",
+        ], "The box holds the middle 50% of days; the line inside is the median. Dots are unusually big up or down days.")
+
+    elif v == "dd":
+        dd = prices.apply(an.drawdown_series)
+        fig = px.line(dd, color_discrete_map=color_map, title="Drawdown from previous peak",
+                      labels={"value": "Drawdown", "variable": ""})
+        fig.update_traces(fill="tozeroy")
+        fig.update_layout(yaxis_tickformat=".0%", hovermode="x unified")
+        chart(fig, 440)
+        worst = dd.min().sort_values()
+        insight("Biggest falls", [
+            f"<b>{worst.index[0]}</b> had the deepest drawdown: <b>{worst.iloc[0]:.1%}</b> (bottom on "
+            f"{dd[worst.index[0]].idxmin():%d %b %Y}).",
+            "Currently below their peak: " + ", ".join(f"<b>{b}</b> {dd[b].iloc[-1]:.1%}" for b in BANKS) + ".",
+        ], "A drawdown of −30% means the stock was 30% below its highest price so far. It shows the pain an investor "
+           "would have felt buying at the top.")
+
+    elif v == "download":
+        c1, c2 = st.columns(2)
+        for col, (k, df) in zip((c1, c2), data_by_period.items()):
+            col.download_button(f"⬇️ Download {k} prices (CSV)", df.to_csv().encode(),
+                                f"psu_bank_prices_{k.replace(' ', '').lower()}.csv", "text/csv", width="stretch")
+        st.dataframe(prices.tail(15).sort_index(ascending=False).style.format("₹{:,.2f}"), width="stretch")
+        insight("About the data", [
+            f"{len(prices_all)} trading days of adjusted closing prices for {', '.join(BANKS)}.",
+            "Source: Yahoo Finance (NSE). The 1-Year window is the last 12 months of the 5-Year data.",
+        ])
+
+
+# ===========================================================================
+# PORTFOLIO OPTIMISATION
+# ===========================================================================
+def page_portfolio(v: str):
+    with st.expander("⚙️ Portfolio settings"):
+        c1, c2 = st.columns(2)
+        c1.slider("Maximum weight per bank", round(1 / len(BANKS), 2), 1.0, step=0.05, key="p_maxw",
+                  help="Cap concentration, e.g. 0.40 means no bank above 40%.")
+        c2.select_slider("Random portfolios to simulate", [1000, 2500, 5000, 10000], key="p_nsims")
+    po = c_portfolio(prices, rf, st.session_state.p_maxw, st.session_state.p_nsims)
+    perf, W = po["perf"], po["weights"]
+    ms, mv, ew = perf.loc["Max Sharpe"], perf.loc["Min Variance"], perf.loc["Equal Weight"]
+
+    if v == "frontier":
+        sims, fr = po["sims"], po["frontier"]
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(x=sims["Volatility"], y=sims["Return"], mode="markers", name="Random portfolios",
+                                 marker=dict(size=4, color=sims["Sharpe"], colorscale="Viridis", opacity=0.55,
+                                             showscale=True, colorbar=dict(title="Sharpe"))))
+        if len(fr):
+            fig.add_trace(go.Scatter(x=fr["Volatility"], y=fr["Return"], mode="lines", name="Efficient frontier",
+                                     line=dict(color="#0f172a", width=3)))
+        for name, sym in [("Max Sharpe", "star"), ("Min Variance", "diamond"), ("Equal Weight", "circle")]:
+            fig.add_trace(go.Scatter(x=[perf.loc[name, "Volatility"]], y=[perf.loc[name, "Exp. return"]],
+                                     mode="markers", name=name, marker=dict(size=18, symbol=sym, color="#ef4444",
+                                                                            line=dict(color="white", width=1.5))))
+        for b in BANKS:
+            fig.add_trace(go.Scatter(x=[np.sqrt(po["cov"].loc[b, b])], y=[po["mu"][b]], mode="markers+text",
+                                     text=[b], textposition="top center", showlegend=False,
+                                     marker=dict(size=11, color=color_map[b])))
+        fig.update_layout(title=f"Efficient frontier — {period_label}", xaxis_title="Annual volatility (risk)",
+                          yaxis_title="Expected annual return", xaxis_tickformat=".0%", yaxis_tickformat=".0%",
+                          legend=dict(orientation="h", y=-0.18))
+        chart(fig, 540)
+        beat = (sims["Sharpe"] < ms["Sharpe"]).mean() if len(sims) else np.nan
+        insight("What the frontier tells us", [
+            f"The <b>Max Sharpe</b> portfolio (★) expects <b>{ms['Exp. return']:.1%}</b> a year at "
+            f"<b>{ms['Volatility']:.1%}</b> volatility — Sharpe <b>{ms['Sharpe']:.2f}</b>, better than "
+            f"{beat:.0%} of the {len(sims):,} random portfolios.",
+            f"The <b>Min Variance</b> portfolio (◆) is the safest mix: {mv['Volatility']:.1%} volatility, "
+            f"lower than any single bank's.",
+            f"<b>Equal Weight</b> (●) sits below the frontier — Sharpe {ew['Sharpe']:.2f} vs {ms['Sharpe']:.2f} — "
+            "so simply splitting money 25% each is not efficient.",
+        ], "Each dot is one possible mix of the four banks. The black curve is the efficient frontier: for any level "
+           "of risk, it gives the highest return. Portfolios below the curve are inefficient.")
+
+    elif v == "weights":
+        fig = make_subplots(rows=1, cols=3, specs=[[{"type": "domain"}] * 3], subplot_titles=list(W.columns))
+        for i, col in enumerate(W.columns, start=1):
+            fig.add_trace(go.Pie(labels=W.index, values=W[col].round(4), hole=0.55, sort=False,
+                                 marker=dict(colors=[color_map[b] for b in W.index]),
+                                 textinfo="label+percent", name=col), 1, i)
+        fig.update_layout(title="Portfolio weights", showlegend=False)
+        chart(fig, 420)
+        st.dataframe(style(W, pct_cols=W.columns), width="stretch")
+        wms = W["Max Sharpe"].sort_values(ascending=False)
+        zero = [b for b in BANKS if W.loc[b, "Max Sharpe"] < 0.01]
+        insight("How the money is allocated", [
+            f"Max Sharpe puts the most in <b>{wms.index[0]}</b> ({wms.iloc[0]:.0%})"
+            + (f" and leaves out <b>{', '.join(zero)}</b> entirely." if zero else ", and holds all four banks."),
+            f"Min Variance leans towards <b>{W['Min Variance'].idxmax()}</b> ({W['Min Variance'].max():.0%}) — "
+            "the bank that adds the least risk to the mix.",
+            "Weights come from past returns, so they change with the window — compare 1 Year vs 5 Years in the sidebar.",
+        ], "Each donut shows how ₹100 would be split across the banks. No short selling is allowed, so every "
+           "weight is between 0% and the maximum set in Portfolio settings.")
+
+    elif v == "scorecard":
+        c = st.columns(3)
+        for col, name in zip(c, perf.index):
+            col.markdown(f"#### {name}")
+            col.metric("Expected return", f"{perf.loc[name, 'Exp. return']:.2%}")
+            col.metric("Volatility", f"{perf.loc[name, 'Volatility']:.2%}")
+            col.metric("Sharpe ratio", f"{perf.loc[name, 'Sharpe']:.2f}")
+        long = perf[["Exp. return", "Volatility"]].reset_index().melt(id_vars="Portfolio", var_name="Measure")
+        fig = px.bar(long, x="Portfolio", y="value", color="Measure", barmode="group", text_auto=".1%",
+                     title="Return vs risk", color_discrete_sequence=["#2563eb", "#f59e0b"])
+        fig.update_layout(yaxis_tickformat=".0%", yaxis_title="")
+        chart(fig, 380)
+        insight("Which portfolio wins?", [
+            f"Highest Sharpe: <b>{perf['Sharpe'].idxmax()}</b> ({perf['Sharpe'].max():.2f}).",
+            f"Going from Min Variance to Max Sharpe adds <b>{(ms['Exp. return'] - mv['Exp. return']) * 100:+.1f} pp</b> "
+            f"of return for <b>{(ms['Volatility'] - mv['Volatility']) * 100:+.1f} pp</b> of extra risk.",
+        ], "Expected return and volatility are annualised from daily data. The best portfolio depends on the investor: "
+           "a cautious investor picks Min Variance, a return-seeker picks Max Sharpe.")
+
+    elif v == "growth":
+        g = po["growth"]
+        fig = px.line(g, title="Growth of ₹1 (in-sample)", labels={"value": "₹", "variable": ""},
+                      color_discrete_sequence=["#ef4444", "#2563eb", "#64748b"])
+        fig.update_layout(hovermode="x unified")
+        chart(fig, 440)
+        fin = g.iloc[-1].sort_values(ascending=False)
+        insight("How each portfolio grew", [
+            "₹1 lakh at the start would now be: " + ", ".join(f"<b>{k}</b> {inr(1e5 * v)}" for k, v in fin.items()) + ".",
+            "These weights were chosen with hindsight on the same data, so this is an in-sample illustration, "
+            "not a forecast.",
+        ], "The lines assume the portfolio is rebalanced to its target weights every day.")
+
+    elif v == "inputs":
+        c1, c2 = st.columns([1, 2])
+        c1.markdown("**Expected annual return (μ)**")
+        c1.dataframe(po["mu"].to_frame("μ").style.format("{:.2%}"), width="stretch")
+        c2.markdown("**Annualised covariance matrix (Σ)**")
+        c2.dataframe(po["cov"].style.format("{:.4f}"), width="stretch")
+        insight("Where the numbers come from", [
+            "μ = average daily return × 252.  Σ = covariance of daily returns × 252.",
+            f"The optimiser maximises (μ·w − {rf:.1%}) ÷ √(wᵀΣw) for Max Sharpe, or minimises √(wᵀΣw) for "
+            "Min Variance, with weights summing to 100% and no short selling.",
+        ])
+
+
+# ===========================================================================
+# ARDL
+# ===========================================================================
+def page_ardl(v: str):
+    with st.expander("⚙️ ARDL settings", expanded=(v == "model")):
+        c1, c2, c3 = st.columns(3)
+        c1.selectbox("Dependent variable (Y)", BANKS, key="p_ardl_dep")
+        others = [b for b in BANKS if b != st.session_state.p_ardl_dep]
+        st.session_state.p_ardl_x = [x for x in st.session_state.p_ardl_x if x in others] or others
+        c2.multiselect("Explanatory variables (X)", others, key="p_ardl_x")
+        c3.radio("Variable form", ARDL_FORMS, key="p_ardl_form")
+        c1, c2, c3 = st.columns(3)
+        c1.slider("Max lags of Y (p)", 1, 8, key="p_ardl_p")
+        c2.slider("Max lags of X (q)", 0, 8, key="p_ardl_q")
+        c3.selectbox("Selection criterion", ["aic", "bic", "hqic"], key="p_ardl_ic")
+
+    dep, exogs = st.session_state.p_ardl_dep, list(st.session_state.p_ardl_x)
+    if not exogs:
+        st.warning("Pick at least one explanatory variable in ARDL settings.")
+        return
+    p, q, ic = st.session_state.p_ardl_p, st.session_state.p_ardl_q, st.session_state.p_ardl_ic
+    is_ret = st.session_state.p_ardl_form.startswith("Log returns")
+    levels = np.log(prices[[dep] + exogs])
+    returns = an.log_returns(prices[[dep] + exogs]) * 100
+    data = returns if is_ret else levels
+
+    try:
+        if v == "adf":
+            sm = pd.concat({**{f"{c} – log price": levels[c] for c in levels.columns},
+                            **{f"{c} – log return": returns[c] for c in returns.columns}}, axis=1)
+            adf = c_adf(sm)
+            show = adf.copy()
+            show["Conclusion"] = np.where(show["p-value"] < 0.05, "✅ Stationary", "⚠️ Non-stationary")
+            st.dataframe(style(show, num_cols=["ADF stat", "p-value", "5% critical"]), width="stretch")
+            n_px = int((adf.loc[[i for i in adf.index if "price" in i], "p-value"] >= 0.05).sum())
+            n_rt = int((adf.loc[[i for i in adf.index if "return" in i], "p-value"] < 0.05).sum())
+            insight("Stationarity check", [
+                f"<b>{n_px} of {len(levels.columns)}</b> log-price series are non-stationary (have a unit root, I(1)).",
+                f"<b>{n_rt} of {len(returns.columns)}</b> return series are stationary (I(0)).",
+                "Since the variables are a mix of I(0) and I(1) and none is I(2), the ARDL approach is valid — "
+                "this is its main advantage over Johansen cointegration, which needs everything to be I(1).",
+            ], "ADF null hypothesis: the series has a unit root (non-stationary). p-value below 0.05 → reject → stationary.")
+
+        elif v in ("model", "fit", "diag", "output"):
+            out = c_ardl(data, dep, tuple(exogs), p, q, ic)
+            order_txt = ", ".join(str(o) for o in out["order"])
+            if v == "model":
+                k = st.columns(4)
+                k[0].metric("Selected model", f"ARDL({order_txt})")
+                k[1].metric("R²", f"{out['r2']:.3f}")
+                k[2].metric("AIC", f"{out['aic']:.1f}")
+                k[3].metric("Observations", f"{int(out['diag'].loc['Observations', 'Value']):,}")
+                coefs = out["coefs"].copy()
+                coefs["Significant (5%)"] = np.where(coefs["p-value"] < 0.05, "✅", "")
+                st.dataframe(style(coefs, num_cols=["Coefficient", "Std. error", "t-stat", "p-value"]), width="stretch")
+                sig = coefs[(coefs["p-value"] < 0.05) & (coefs.index != "const")]
+                own = [i for i in sig.index if i.startswith(f"{dep}.L")]
+                same_day = [i for i in sig.index if i.endswith(".L0")]
+                lagged_x = [i for i in sig.index if i not in own and i not in same_day]
+                bullets = [f"The {ic.upper()} criterion picked <b>ARDL({order_txt})</b>: {out['order'][0]} lag(s) of "
+                           f"{dep} and " + ", ".join(f"{o} of {x}" for x, o in zip(exogs, out["order"][1:])) + "."]
+                if same_day and is_ret:
+                    i0 = same_day[0]
+                    bullets.append(f"Same-day link: a 1% move in <b>{i0.split('.')[0]}</b> goes with a "
+                                   f"<b>{sig.loc[i0, 'Coefficient']:.2f}%</b> move in {dep} on the same day.")
+                bullets.append(f"Own past returns significant: <b>{', '.join(own) if own else 'none'}</b>. "
+                               + ("Past returns help predict today's — a sign of momentum or mean reversion."
+                                  if own else "Consistent with weak-form market efficiency."))
+                if lagged_x:
+                    bullets.append(f"Lagged spill-overs from other banks: <b>{', '.join(lagged_x)}</b>.")
+                insight("What the model says", bullets,
+                        "Names like IOB.L1 mean 'IOB's value one day earlier'; .L0 means the same day. "
+                        "✅ marks terms with p-value below 0.05.")
+
+            elif v == "fit":
+                fit = out["fit"]
+                fig = go.Figure()
+                fig.add_trace(go.Scatter(x=fit.index, y=fit["Actual"], name="Actual", line=dict(color="#94a3b8")))
+                fig.add_trace(go.Scatter(x=fit.index, y=fit["Fitted"], name="Fitted (ARDL)", line=dict(color="#2563eb")))
+                fig.update_layout(title=f"{dep}: actual vs fitted", hovermode="x unified",
+                                  yaxis_title="Log return (%)" if is_ret else "Log price")
+                chart(fig, 460)
+                rmse = float(np.sqrt((fit["Residual"] ** 2).mean()))
+                insight("How well does it fit?", [
+                    f"The model explains <b>{out['r2']:.0%}</b> of the variation in {dep}"
+                    + (" daily returns." if is_ret else " (log price)."),
+                    f"Typical error (RMSE): <b>{rmse:.3f}</b>" + (" percentage points per day." if is_ret else "."),
+                    "Most of the fit comes from the same-day moves of the other banks — PSU bank stocks react to the "
+                    "same news together." if is_ret else
+                    "A high R² in levels is expected because prices trend — check the bounds test before trusting it.",
+                ], "The closer the blue line hugs the grey one, the better the fit.")
+
+            elif v == "diag":
+                d = out["diag"]
+                show = d.copy()
+                show["Value"] = [f"{int(x):,}" if t == "Observations" else f"{x:,.4f}" for t, x in d["Value"].items()]
+                c1, c2 = st.columns([2, 3])
+                c1.dataframe(show, width="stretch")
+                fig = px.histogram(out["fit"], x="Residual", nbins=50, title="Residual distribution",
+                                   color_discrete_sequence=["#2563eb"])
+                with c2:
+                    chart(fig, 340)
+                dw = d.loc["Durbin-Watson", "Value"]
+                jb = d.loc["Jarque-Bera p-value", "Value"]
+                lb = d.loc["Ljung-Box (10) p-value", "Value"]
+                insight("Is the model valid?", [
+                    f"Durbin-Watson = <b>{dw:.2f}</b> → " + ("✅ no first-order autocorrelation." if 1.5 < dw < 2.5
+                                                            else "⚠️ some autocorrelation left."),
+                    f"Ljung-Box p = <b>{lb:.3f}</b> → " + ("✅ no leftover autocorrelation up to 10 lags." if lb > 0.05
+                                                           else "⚠️ residuals still autocorrelated — try more lags."),
+                    f"Jarque-Bera p = <b>{jb:.3f}</b> → " + ("✅ residuals look normal." if jb > 0.05 else
+                                                             "⚠️ residuals are not normal (fat tails) — common for "
+                                                             "stock returns; coefficients are still unbiased."),
+                ], "Good residuals look like random noise: no pattern over time and roughly bell-shaped.")
+
+            else:
+                st.code(out["summary"])
+
+        elif v == "bounds":
+            out_l = c_ardl(levels, dep, tuple(exogs), p, q, ic)
+            bt = c_bounds(levels, dep, tuple(exogs), out_l["order"])
+            k = st.columns(3)
+            k[0].metric("F-statistic", f"{bt['stat']:.3f}")
+            k[1].metric("p-value (I(0) bound)", f"{float(bt['pvals'].iloc[0]):.3f}")
+            k[2].metric("p-value (I(1) bound)", f"{float(bt['pvals'].iloc[-1]):.3f}")
+            c1, c2 = st.columns(2)
+            c1.markdown("**Critical values**")
+            c1.dataframe(bt["crit"], width="stretch")
+            if bt["long_run"] is not None:
+                c2.markdown("**Long-run coefficients**")
+                c2.dataframe(bt["long_run"], width="stretch")
+            p_lo, p_hi = float(bt["pvals"].iloc[0]), float(bt["pvals"].iloc[-1])
+            verdict = ("✅ F-stat is above the upper bound → there <b>is</b> a long-run (cointegrating) relationship."
+                       if p_hi < 0.05 else
+                       "❌ F-stat is below the lower bound → <b>no</b> long-run relationship." if p_lo >= 0.05 else
+                       "⚠️ F-stat falls between the bounds → <b>inconclusive</b>.")
+            insight("Do these banks share a long-run relationship?", [
+                f"Tested on <b>log prices</b> with ARDL({', '.join(map(str, out_l['order']))}), Pesaran–Shin–Smith case 3.",
+                verdict,
+                "If cointegrated, the banks' prices can drift apart in the short run but are pulled back together over time.",
+            ], "Bounds test null: no long-run relationship. Below the lower (I(0)) bound → accept the null; above the "
+               "upper (I(1)) bound → reject it; in between → inconclusive.")
+            with st.expander("UECM (error-correction form) full output"):
+                st.code(bt["summary"])
+    except Exception as e:
+        st.error(f"This ARDL step failed: {e}. Try fewer lags in ARDL settings.")
+
+
+# ===========================================================================
+# ALGORITHMIC TRADING
+# ===========================================================================
+RULES = {
+    "SMA Crossover": "Buy when the short moving average crosses above the long one; sell when it crosses below.",
+    "MACD": "Buy when the MACD line crosses above its signal line; sell when it crosses below.",
+    "RSI Mean Reversion": "Buy when RSI falls below the oversold level; sell when it rises above the overbought level.",
+    "Bollinger Bands": "Buy when the price closes below the lower band; sell when it recovers to the middle band.",
+}
+
+
+def algo_params(strategy: str) -> dict:
+    s = st.session_state
+    if strategy == "SMA Crossover":
+        return {"short": s.p_sma_s, "long": s.p_sma_l}
+    if strategy == "MACD":
+        return {"fast": s.p_macd_f, "slow": s.p_macd_s, "signal": s.p_macd_sig}
+    if strategy == "RSI Mean Reversion":
+        return {"period": s.p_rsi_n, "lower": s.p_rsi_lo, "upper": s.p_rsi_hi}
+    return {"window": s.p_bb_w, "k": s.p_bb_k}
+
+
+def page_algo(v: str):
+    with st.expander("⚙️ Strategy settings", expanded=(v == "signals")):
+        c1, c2, c3, c4 = st.columns(4)
+        c1.selectbox("Bank", BANKS, key="p_algo_bank")
+        c2.selectbox("Strategy", list(an.STRATEGY_DEFAULTS), key="p_algo_strat")
+        c3.number_input("Cost per trade (bps)", 0.0, 100.0, step=1.0, key="p_cost",
+                        help="≈ brokerage + STT (0.1% on delivery) + exchange & GST charges, per side.")
+        c4.number_input("Starting capital (₹)", 10_000, 10_000_000, step=10_000, key="p_capital")
+        strat = st.session_state.p_algo_strat
+        pc = st.columns(3)
+        if strat == "SMA Crossover":
+            pc[0].slider("Short SMA", 5, 100, key="p_sma_s")
+            pc[1].slider("Long SMA", 10, 250, key="p_sma_l")
+        elif strat == "MACD":
+            pc[0].slider("Fast EMA", 5, 30, key="p_macd_f")
+            pc[1].slider("Slow EMA", 15, 60, key="p_macd_s")
+            pc[2].slider("Signal EMA", 3, 20, key="p_macd_sig")
+        elif strat == "RSI Mean Reversion":
+            pc[0].slider("RSI period", 5, 30, key="p_rsi_n")
+            pc[1].slider("Buy below (oversold)", 10, 45, key="p_rsi_lo")
+            pc[2].slider("Sell above (overbought)", 55, 90, key="p_rsi_hi")
+        else:
+            pc[0].slider("Window", 10, 50, key="p_bb_w")
+            pc[1].slider("Band width (std devs)", 1.0, 3.0, step=0.25, key="p_bb_k")
+
+    bank, strat = st.session_state.p_algo_bank, st.session_state.p_algo_strat
+    cost, capital = st.session_state.p_cost, st.session_state.p_capital
+    params = algo_params(strat)
+    if strat == "SMA Crossover" and params["short"] >= params["long"]:
+        st.warning("Short SMA should be smaller than long SMA.")
+    price = prices[bank]
+    pos, ind = an.generate_signals(price, strat, params)
+    bt = an.backtest(price, pos, cost, rf)
+    mt, trades = bt["metrics"], bt["trades"]
+    s_tr, b_tr = mt.loc["Total return", "Strategy"], mt.loc["Total return", "Buy & Hold"]
+    tag = f"<b>{strat}</b> on <b>{bank}</b> ({win})"
+
+    if v == "signals":
+        has_sub = strat in ("MACD", "RSI Mean Reversion")
+        fig = make_subplots(rows=2 if has_sub else 1, cols=1, shared_xaxes=True, vertical_spacing=0.06,
+                            row_heights=[0.7, 0.3] if has_sub else [1.0])
+        fig.add_trace(go.Scatter(x=price.index, y=price, name=bank, line=dict(color="#334155")), 1, 1)
+        if strat in ("SMA Crossover", "Bollinger Bands"):
+            for c in ind.columns:
+                fig.add_trace(go.Scatter(x=ind.index, y=ind[c], name=c, line=dict(
+                    width=1.4, dash="dot" if strat == "Bollinger Bands" and c != "Middle" else None)), 1, 1)
+        ch = pos.diff().fillna(pos)
+        buys, sells = price[ch > 0], price[ch < 0]
+        fig.add_trace(go.Scatter(x=buys.index, y=buys, mode="markers", name="Buy",
+                                 marker=dict(symbol="triangle-up", size=13, color="#16a34a")), 1, 1)
+        fig.add_trace(go.Scatter(x=sells.index, y=sells, mode="markers", name="Sell",
+                                 marker=dict(symbol="triangle-down", size=13, color="#dc2626")), 1, 1)
+        if strat == "MACD":
+            fig.add_trace(go.Scatter(x=ind.index, y=ind["MACD"], name="MACD", line=dict(color="#2563eb")), 2, 1)
+            fig.add_trace(go.Scatter(x=ind.index, y=ind["Signal"], name="Signal", line=dict(color="#f59e0b")), 2, 1)
+        elif strat == "RSI Mean Reversion":
+            fig.add_trace(go.Scatter(x=ind.index, y=ind["RSI"], name="RSI", line=dict(color="#8b5cf6")), 2, 1)
+            fig.add_hline(y=params["lower"], line_dash="dash", line_color="green", row=2, col=1)
+            fig.add_hline(y=params["upper"], line_dash="dash", line_color="red", row=2, col=1)
+        fig.update_layout(title=f"{bank}: price and {strat} signals", hovermode="x unified",
+                          legend=dict(orientation="h", y=-0.12))
+        chart(fig, 580 if has_sub else 480)
+        insight("What the strategy did", [
+            f"<b>Rule:</b> {RULES[strat]}",
+            f"{tag} made <b>{len(trades)}</b> trade(s) and was invested "
+            f"<b>{mt.loc['Time in market', 'Strategy']:.0%}</b> of the time.",
+            f"Result: <b>{s_tr:+.1%}</b> vs buy-and-hold <b>{b_tr:+.1%}</b> → "
+            + ("✅ the strategy beat buy-and-hold." if s_tr > b_tr else "❌ buy-and-hold did better."),
+        ], "▲ green = buy signal, ▼ red = sell signal. Trades are executed the next day to avoid look-ahead bias.")
+
+    elif v == "equity":
+        eq = pd.DataFrame({"Strategy": capital * bt["equity"], "Buy & Hold": capital * bt["bh"]})
+        fig = px.line(eq, title=f"Growth of {inr(capital)}", labels={"value": "₹", "variable": ""},
+                      color_discrete_sequence=["#2563eb", "#94a3b8"])
+        fig.update_layout(hovermode="x unified")
+        chart(fig, 460)
+        insight("Money made", [
+            f"{inr(capital)} with {tag} → <b>{inr(capital * bt['equity'].iloc[-1])}</b> ({s_tr:+.1%}).",
+            f"Same money with buy-and-hold → <b>{inr(capital * bt['bh'].iloc[-1])}</b> ({b_tr:+.1%}).",
+            f"Difference: <b>{inr(capital * (bt['equity'].iloc[-1] - bt['bh'].iloc[-1]))}</b> after "
+            f"{cost:.0f} bps cost on every buy and sell.",
+        ], "Flat stretches in the blue line are periods when the strategy was out of the market, holding cash.")
+
+    elif v == "drawdown":
+        ddf = pd.DataFrame({"Strategy": an.drawdown_series(bt["equity"]), "Buy & Hold": an.drawdown_series(bt["bh"])})
+        fig = px.line(ddf, title="Drawdown", labels={"value": "Drawdown", "variable": ""},
+                      color_discrete_sequence=["#2563eb", "#94a3b8"])
+        fig.update_traces(fill="tozeroy")
+        fig.update_layout(yaxis_tickformat=".0%", hovermode="x unified")
+        chart(fig, 440)
+        sd, bd = mt.loc["Max drawdown", "Strategy"], mt.loc["Max drawdown", "Buy & Hold"]
+        insight("Downside protection", [
+            f"Worst fall — strategy: <b>{sd:.1%}</b>, buy-and-hold: <b>{bd:.1%}</b>.",
+            "✅ The strategy cut the worst loss — useful for risk-averse investors even if total return is lower."
+            if sd > bd else "❌ The strategy did not reduce the worst loss here.",
+        ], "Drawdown is the fall from the highest value reached so far. Smaller (closer to 0) is better.")
+
+    elif v == "metrics":
+        disp = mt.copy().astype(object)
+        for r in mt.index:
+            for c in mt.columns:
+                x = mt.loc[r, c]
+                disp.loc[r, c] = "–" if pd.isna(x) else f"{x:.2f}" if r == "Sharpe" else \
+                    f"{int(x)}" if r == "Trades" else f"{x:.2%}"
+        k = st.columns(4)
+        k[0].metric("Total return", f"{s_tr:.1%}", f"{(s_tr - b_tr) * 100:+.1f} pp vs B&H")
+        k[1].metric("Sharpe", f"{mt.loc['Sharpe', 'Strategy']:.2f}",
+                    f"{mt.loc['Sharpe', 'Strategy'] - mt.loc['Sharpe', 'Buy & Hold']:+.2f} vs B&H")
+        k[2].metric("Win rate", "–" if pd.isna(mt.loc["Win rate", "Strategy"]) else f"{mt.loc['Win rate', 'Strategy']:.0%}")
+        k[3].metric("Trades", int(mt.loc["Trades", "Strategy"]))
+        st.dataframe(disp, width="stretch")
+        insight("Scorecard", [
+            f"Sharpe {mt.loc['Sharpe', 'Strategy']:.2f} vs {mt.loc['Sharpe', 'Buy & Hold']:.2f} for buy-and-hold → "
+            + ("better risk-adjusted return." if mt.loc['Sharpe', 'Strategy'] > mt.loc['Sharpe', 'Buy & Hold']
+               else "buy-and-hold was better per unit of risk."),
+            f"Volatility {mt.loc['Ann. volatility', 'Strategy']:.1%} vs {mt.loc['Ann. volatility', 'Buy & Hold']:.1%} — "
+            "lower because the strategy sits in cash part of the time.",
+        ], "Win rate = share of trades that made money after costs. Time in market = share of days holding the stock.")
+
+    elif v == "trades":
+        if len(trades):
+            st.dataframe(style(trades, pct_cols=["Return"], money_cols=["Entry ₹", "Exit ₹"]), width="stretch", height=380)
+            st.download_button("⬇️ Download trade log", trades.to_csv(index=False).encode(),
+                               f"trades_{bank}_{strat.replace(' ', '_')}.csv", "text/csv")
+            insight("Trade summary", [
+                f"<b>{len(trades)}</b> trades · average return per trade <b>{trades['Return'].mean():+.2%}</b> · "
+                f"average holding <b>{trades['Days held'].mean():.0f} days</b>.",
+                f"Best trade: <b>{trades['Return'].max():+.1%}</b> · worst trade: <b>{trades['Return'].min():+.1%}</b>.",
+            ], "Each row is one buy followed by one sell. Returns are after costs on both sides.")
+        else:
+            st.info("No trades were triggered with these settings — try different parameters in Strategy settings.")
+
+    elif v == "scoreboard":
+        sb = c_scoreboard(prices, cost, rf)
+        metric = st.radio("Compare by", ["Total return", "Sharpe", "Max drawdown", "CAGR"], key="p_sb_metric",
+                          horizontal=True)
+        piv = sb.pivot(index="Strategy", columns="Bank", values=metric).reindex(["Buy & Hold"] + list(an.STRATEGY_DEFAULTS))
+        st.dataframe(piv.style.format("{:.2f}" if metric == "Sharpe" else "{:.1%}")
+                     .background_gradient(cmap="RdYlGn", axis=None), width="stretch")
+        tr = sb.pivot(index="Strategy", columns="Bank", values="Total return")
+        best = tr.drop("Buy & Hold").idxmax()
+        n_beat = int((tr.drop("Buy & Hold") > tr.loc["Buy & Hold"]).values.sum())
+        insight("Which strategy works best?", [
+            "Best strategy per bank (total return): " + ", ".join(f"<b>{b}</b> → {best[b]}" for b in BANKS) + ".",
+            f"<b>{n_beat} of {len(an.STRATEGY_DEFAULTS) * len(BANKS)}</b> strategy–bank combinations beat buy-and-hold.",
+            "In strongly trending markets, buy-and-hold is hard to beat; rules help most in choppy or falling markets.",
+        ], "Green = better, red = worse. All strategies use default settings so the comparison is fair.")
+
+    elif v == "heatmap":
+        grid = c_grid(price, cost, rf, years)
+        fig = px.imshow(grid.astype(float), text_auto=".2f", color_continuous_scale="RdYlGn", aspect="auto",
+                        title=f"{bank}: Sharpe ratio for each SMA pair", labels=dict(color="Sharpe"))
+        chart(fig, 500)
+        stacked = grid.astype(float).stack().dropna()
+        bs, bl = stacked.idxmax()
+        bh_sh = mt.loc["Sharpe", "Buy & Hold"]
+        insight("Parameter sensitivity", [
+            f"Best pair: <b>SMA {bs} / {bl}</b> with Sharpe <b>{stacked.max():.2f}</b> "
+            f"(buy-and-hold: {bh_sh:.2f}).",
+            f"<b>{(stacked > bh_sh).mean():.0%}</b> of the {len(stacked)} combinations beat buy-and-hold's Sharpe.",
+            "⚠️ Picking the single best cell is over-fitting — a robust strategy shows a broad green region, "
+            "not one isolated bright spot.",
+        ], "Rows = short SMA, columns = long SMA. Each cell is a full backtest on the selected bank.")
+
+
+# ===========================================================================
+# 1Y vs 5Y
+# ===========================================================================
+def page_compare(v: str):
+    if v == "risk":
+        cols = ["CAGR", "Ann. volatility", "Sharpe ratio", "Max drawdown"]
+        comp = pd.concat({k: c_stats(df, rf)[cols] for k, df in data_by_period.items()}, axis=1)
+        st.dataframe(style(comp, pct_cols=[c for c in comp.columns if c[1] != "Sharpe ratio"],
+                           num_cols=[c for c in comp.columns if c[1] == "Sharpe ratio"]), width="stretch")
+        cg = pd.DataFrame({k: c_stats(df, rf)["CAGR"] for k, df in data_by_period.items()})
+        fig = px.bar(cg.reset_index(names="Bank").melt(id_vars="Bank", var_name="Window", value_name="CAGR"),
+                     x="Bank", y="CAGR", color="Window", barmode="group", text_auto=".0%",
+                     title="CAGR: 1 Year vs 5 Years", color_discrete_sequence=["#f59e0b", "#2563eb"])
+        fig.update_layout(yaxis_tickformat=".0%")
+        chart(fig, 400)
+        r1, r5 = cg["1 Year"].rank(ascending=False), cg["5 Years"].rank(ascending=False)
+        insight("How the picture changes with time", [
+            f"Best over 1 Year: <b>{cg['1 Year'].idxmax()}</b> · best over 5 Years: <b>{cg['5 Years'].idxmax()}</b>.",
+            "Rank changed for: " + (", ".join(f"<b>{b}</b> (#{int(r5[b])} → #{int(r1[b])})" for b in BANKS if r1[b] != r5[b])
+                                    or "none — rankings are stable") + ".",
+            "The 5-Year window includes the PSU-bank re-rating after the clean-up of bad loans, so long-run "
+            "returns can look very different from the last 12 months.",
+        ])
+
+    elif v == "weights":
+        pw = {k: c_portfolio(df, rf, 1.0, 1000) for k, df in data_by_period.items()}
+        w = pd.concat({k: r["weights"] for k, r in pw.items()}, axis=1)
+        st.dataframe(style(w, pct_cols=w.columns), width="stretch")
+        ms = pd.DataFrame({k: r["weights"]["Max Sharpe"] for k, r in pw.items()})
+        fig = px.bar(ms.reset_index(names="Bank").melt(id_vars="Bank", var_name="Window", value_name="Weight"),
+                     x="Bank", y="Weight", color="Window", barmode="group", text_auto=".0%",
+                     title="Max-Sharpe weights", color_discrete_sequence=["#f59e0b", "#2563eb"])
+        fig.update_layout(yaxis_tickformat=".0%")
+        chart(fig, 400)
+        shift = (ms["1 Year"] - ms["5 Years"]).abs().sum() / 2
+        insight("Are the optimal weights stable?", [
+            f"Max Sharpe favours <b>{ms['1 Year'].idxmax()}</b> on 1 Year and <b>{ms['5 Years'].idxmax()}</b> on 5 Years.",
+            f"<b>{shift:.0%}</b> of the portfolio would have to be reallocated to move from the 5-Year to the "
+            "1-Year optimal mix.",
+            "Large shifts show how sensitive Markowitz weights are to the estimation window — a known weakness "
+            "of mean-variance optimisation.",
+        ])
+
+    elif v == "ardl":
+        rows = []
+        with st.spinner("Fitting ARDL for every bank in both windows…"):
+            for dep_b in BANKS:
+                ex = tuple(b for b in BANKS if b != dep_b)
+                for k, df in data_by_period.items():
+                    try:
+                        o = c_ardl(an.log_returns(df) * 100, dep_b, ex, 3, 3, "aic")
+                        nsig = int(((o["coefs"]["p-value"] < 0.05) & (o["coefs"].index != "const")).sum())
+                        rows.append({"Dependent": dep_b, "Window": k, "ARDL order": str(o["order"]),
+                                     "R²": o["r2"], "AIC": o["aic"], "Significant terms": nsig})
+                    except Exception as e:
+                        rows.append({"Dependent": dep_b, "Window": k, "ARDL order": f"error: {e}"})
+        ac = pd.DataFrame(rows)
+        st.dataframe(style(ac.set_index(["Dependent", "Window"]), num_cols=["R²", "AIC"]), width="stretch")
+        if "R²" in ac:
+            r2 = ac.pivot(index="Dependent", columns="Window", values="R²")
+            insight("ARDL across windows", [
+                f"Best explained bank (5 Years): <b>{r2['5 Years'].idxmax()}</b> (R² {r2['5 Years'].max():.2f}).",
+                "R² comes mostly from same-day co-movement with the other PSU banks; lagged terms add little, "
+                "which fits weak-form market efficiency.",
+            ], "Model on log returns, lags chosen by AIC (max 3). Open the ARDL folder for full detail on any bank.")
+
+    elif v == "trading":
+        tables = {}
+        for k, df in data_by_period.items():
+            tables[k] = c_scoreboard(df, 15.0, rf).pivot(index="Strategy", columns="Bank", values="Total return") \
+                .reindex(["Buy & Hold"] + list(an.STRATEGY_DEFAULTS))
+        c1, c2 = st.columns(2)
+        beats = {}
+        for col, (k, t) in zip((c1, c2), tables.items()):
+            col.markdown(f"**{k}**")
+            col.dataframe(t.style.format("{:.1%}").background_gradient(cmap="RdYlGn", axis=None), width="stretch")
+            beats[k] = int((t.drop("Buy & Hold") > t.loc["Buy & Hold"]).values.sum())
+        n = len(an.STRATEGY_DEFAULTS) * len(BANKS)
+        insight("Does algorithmic trading work in both windows?", [
+            f"Strategy–bank pairs beating buy-and-hold: <b>{beats['1 Year']}/{n}</b> on 1 Year, "
+            f"<b>{beats['5 Years']}/{n}</b> on 5 Years.",
+            "Over long, strongly rising periods buy-and-hold usually wins; rules add value mainly by avoiding big falls.",
+        ], "Total return after 15 bps cost per side, default strategy settings.")
+
+
+# ===========================================================================
+# ROUTER
+# ===========================================================================
+sec, view = st.session_state.section, st.session_state.view
+if sec == "home" or sec not in SECTIONS:
+    page_home()
+elif view is None:
+    page_folder(sec)
+else:
+    view_header(sec, view)
+    {"data": page_data, "portfolio": page_portfolio, "ardl": page_ardl,
+     "algo": page_algo, "compare": page_compare}[sec](view)
+    prev_next(sec, view)
