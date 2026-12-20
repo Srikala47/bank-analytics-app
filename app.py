@@ -184,6 +184,27 @@ h1, h2, h3, h4 { font-family: 'Poppins', sans-serif !important; letter-spacing: 
 [data-testid="stMain"] .stButton button, section.main .stButton button { border-color:#c6d9df; color:#17495a; }
 [data-testid="stMain"] button[kind="primary"], [data-testid="stMain"] button[data-testid="stBaseButton-primary"] { background:linear-gradient(90deg,#176b76,#16877f) !important; }
 [data-testid="stMain"] .stButton button:hover { border-color:#16827b; background:#e8f3f1; }
+
+/* Light, high-contrast navigation and equal-sized clickable home tiles. */
+[data-testid="stSidebar"] { background:#f3f7f8; border-right:1px solid #dce5e8; }
+[data-testid="stSidebar"] *, [data-testid="stSidebar"] .brand .name,
+[data-testid="stSidebar"] .brand .sub, [data-testid="stSidebar"] .nav-label { color:#000 !important; }
+[data-testid="stSidebar"] .stButton button { background:#fff; border:1px solid #d6e2e4; }
+[data-testid="stSidebar"] button[kind="primary"], [data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] { background:#dcefeb !important; }
+.home-intro { padding: 30px 0 24px; border-bottom: 1px solid #cbdcde; margin-bottom: 24px; }
+.home-intro h1 { color:#000 !important; font-size:2.25rem; letter-spacing:-.04em; margin:0; }
+.home-intro p { color:#000 !important; font-size:1rem; margin:8px 0 0; }
+[data-testid="stMain"] .st-key-home_analysis .stButton button {
+  height:220px; min-height:220px; width:100%; display:flex; align-items:flex-start;
+  justify-content:flex-start; text-align:left; padding:26px 22px; border-radius:18px;
+  border:1px solid #c7dadd; border-top:5px solid #16827b; background:#fff;
+  box-shadow:0 6px 18px rgba(16,36,58,.09); white-space:normal;
+}
+[data-testid="stMain"] .st-key-home_analysis .stButton button:hover {
+  background:#e8f4f2; border-color:#16827b; box-shadow:0 8px 22px rgba(16,36,58,.14);
+}
+[data-testid="stMain"] .st-key-home_analysis .stButton button p { color:#000 !important; font-size:1rem; }
+[data-testid="stMain"] .st-key-home_analysis .stButton button strong { color:#000 !important; font-size:1.35rem; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -441,37 +462,20 @@ def card_grid(items, cols=3, prefix=""):
 # HOME
 # ===========================================================================
 def page_home():
-    hero("PSU Bank Stocks: Portfolio, ARDL & Algo Trading",
-         "Open a folder to explore one analysis at a time. Switch between 1 Year and 5 Years in the sidebar.")
-    stats = c_stats(prices, rf)
-    rets = an.daily_returns(prices)
-    corr = rets.corr().values[np.triu_indices(len(BANKS), 1)].mean()
-    k = st.columns(4)
-    k[0].metric("Banks analysed", len(BANKS))
-    k[1].metric("Best performer", stats["Total return"].idxmax(), f"{stats['Total return'].max():+.1%}")
-    k[2].metric("Highest Sharpe", stats["Sharpe ratio"].idxmax(), f"{stats['Sharpe ratio'].max():.2f}")
-    k[3].metric("Avg. correlation", f"{corr:.2f}")
-    st.write("")
-    st.markdown("### Explore the analysis")
-    items = []
-    for sec, (icon, title, desc) in SECTIONS.items():
-        chips = [l for _, l, _ in VIEWS[sec][:4]]
-        items.append((icon, title, desc, chips, (sec,), "Open folder  →"))
-    card_grid(items, cols=3, prefix="home")
-
-    st.markdown("### Project deliverables")
-    d = st.columns(3)
-    for c, (t, ds) in zip(d, [("Portfolio Optimisation", "1Y ✔  ·  5Y ✔"), ("ARDL Model", "1Y ✔  ·  5Y ✔"),
-                              ("Algorithmic Trading", "1Y ✔  ·  5Y ✔")]):
-        c.markdown(f'<div class="mini"><div class="t">{t}</div><div class="d">{ds}<br>Integrated in this app '
-                   f'and deployed from GitHub</div></div>', unsafe_allow_html=True)
-    st.write("")
-    with st.expander("Method notes"):
-        st.markdown("""
-- Prices are **adjusted close** from Yahoo Finance (dividends and splits accounted for — e.g. Canara Bank's 1:5 split in 2024).
-- The 1-Year window is the last 12 months of the 5-Year download. Annualisation uses 252 trading days.
-- Backtests are **long-only** (delivery shorting isn't allowed in the Indian cash segment), trade on the **next day** to avoid look-ahead bias, and charge costs on every buy and sell.
-""")
+    # The landing page contains only the three primary analysis entry points.
+    st.markdown("""<div class="home-intro"><h1>Explore the analysis</h1>
+    <p>PSU bank stocks · Select an analysis to begin</p></div>""", unsafe_allow_html=True)
+    home_sections = [
+        ("portfolio", "Portfolio Optimisation", "Explore optimal allocations, the efficient frontier and risk–return trade-offs."),
+        ("ardl", "ARDL Model", "Analyse relationships, lag effects, model fit and diagnostic tests."),
+        ("algo", "Algorithmic Trading", "Explore trading signals, strategy backtests and performance metrics."),
+    ]
+    with st.container(key="home_analysis"):
+        cols = st.columns(3, gap="large")
+        for col, (sec, title, desc) in zip(cols, home_sections):
+            with col:
+                st.button(f"**{title}**\n\n{desc}", key=f"home_{sec}",
+                          on_click=nav, args=(sec,), width="stretch")
 
 
 # ===========================================================================
