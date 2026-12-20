@@ -267,6 +267,37 @@ h1, h2, h3, h4 { font-family: 'Poppins', sans-serif !important; letter-spacing: 
 [data-testid="stMain"] .st-key-home_analysis .stButton button {width:fit-content; height:auto; padding:8px 10px;}
 [data-testid="stMain"] .st-key-home_analysis .stButton button p {font-size:1.45rem !important; font-weight:700;}
 .input-heading {font-size:1.4rem; font-weight:700; color:#111; margin:0 0 14px; line-height:1.3;}
+/* ---------- Home: design B (bank ticker cards) ---------- */
+.home-head { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap;
+  padding: 8px 0 18px; border-bottom: 1px solid #cbdcde; margin-bottom: 22px; }
+.home-head h1 { color:#0b1a26 !important; font-size:2.1rem; letter-spacing:-.04em; margin:0; }
+.home-head p { color:#3d5163 !important; margin:6px 0 0; font-size:1rem; }
+.home-pill { background:#fff; border:1px solid #cbd7e2; border-radius:999px; padding:6px 14px; font-size:.85rem; color:#17212b; }
+.sec-title { font-family:'Poppins',sans-serif; font-weight:600; font-size:1.15rem; color:#0b1a26; margin: 4px 0 12px; }
+.tick { background:#fff; border:1px solid #cbd7e2; border-radius:16px; padding:16px 16px 12px;
+  box-shadow:0 4px 14px rgba(16,36,58,.06); transition: transform .15s ease, box-shadow .15s ease; }
+.tick:hover { transform: translateY(-2px); box-shadow:0 10px 22px rgba(16,36,58,.10); }
+.tick-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+.tick-sym { font-family:'Poppins',sans-serif; font-weight:700; font-size:1.05rem; color:#0b1a26; }
+.tick-name { font-size:.78rem; color:#5b6b7a; margin-top:1px; }
+.tick-px { font-family:'Poppins',sans-serif; font-weight:600; font-size:1.55rem; color:#0b1a26; margin:10px 0 2px; }
+.tick-pill { font-size:.8rem; font-weight:600; padding:3px 9px; border-radius:999px; white-space:nowrap; }
+.tick-pill.up { background:#E1F5EE; color:#085041; } .tick-pill.down { background:#FCEBEB; color:#791F1F; }
+.tick svg { display:block; width:100%; height:52px; margin:4px 0 6px; }
+.tick-meta { display:flex; justify-content:space-between; font-size:.78rem; color:#5b6b7a;
+  border-top:1px solid #e3eaf0; padding-top:8px; }
+.tick-meta b { color:#17212b; font-weight:600; }
+[class*="st-key-tile_"] { background:#fff !important; border:1px solid #cbd7e2 !important;
+  border-top:4px solid #16827b !important; border-radius:14px !important; padding:6px 6px 4px;
+  box-shadow:0 4px 14px rgba(16,36,58,.06); }
+.tile-title { font-family:'Poppins',sans-serif; font-weight:600; font-size:1.2rem; color:#0b1a26; margin:4px 0 6px; }
+.tile-desc { color:#3d5163; font-size:.9rem; min-height:2.8rem; }
+.tile-stat { display:inline-block; background:#e8f3f1; color:#155e59; border-radius:8px; padding:4px 10px;
+  font-size:.82rem; font-weight:600; margin:8px 0 4px; }
+[class*="st-key-tile_"] .stButton button { background:#16827b !important; border:none !important; border-radius:10px !important; }
+[class*="st-key-tile_"] .stButton button p { color:#fff !important; font-weight:600; }
+[class*="st-key-tile_"] .stButton button:hover { background:#0f6b65 !important; }
+[class*="st-key-quick_"] .stButton button { background:#fff; border:1px solid #cbd7e2; border-radius:10px; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -527,23 +558,77 @@ def card_grid(items, cols=3, prefix=""):
 # ===========================================================================
 # HOME
 # ===========================================================================
-def page_home():
-    # The landing page contains only the three primary analysis entry points.
-    st.markdown("""<div class="home-intro"><h1>Explore the analysis</h1>
-    <p>PSU bank stocks · Select an analysis to begin</p></div>""", unsafe_allow_html=True)
-    home_sections = [
-        ("portfolio", "Portfolio Optimisation", "Explore optimal allocations, the efficient frontier and risk–return trade-offs."),
-        ("ardl", "ARDL Model", "Analyse relationships, lag effects, model fit and diagnostic tests."),
-        ("algo", "Algorithmic Trading", "Explore trading signals, strategy backtests and performance metrics."),
-    ]
-    with st.container(key="home_analysis"):
-        cols = st.columns(3, gap="large")
-        for col, (sec, title, desc) in zip(cols, home_sections):
-            with col:
-                with st.container(border=True, key=f"homecard_{sec}"):
-                    st.button(title, key=f"home_{sec}", on_click=nav, args=(sec,), width="stretch")
-                    st.markdown(f'<div class="home-desc">{desc}</div>', unsafe_allow_html=True)
+BANK_NAMES = {"CENTRALBK": "Central Bank of India", "IOB": "Indian Overseas Bank",
+              "CANBK": "Canara Bank", "UCOBANK": "UCO Bank"}
 
+
+def sparkline(s: pd.Series, up: bool, w: int = 240, h: int = 52) -> str:
+    """Small SVG line + area chart from a price series."""
+    idx = np.linspace(0, len(s) - 1, min(90, len(s))).astype(int)
+    v = s.iloc[idx].to_numpy(dtype=float)
+    lo, hi = v.min(), v.max()
+    y = h - 4 - (v - lo) / (hi - lo if hi > lo else 1) * (h - 8)
+    x = np.linspace(0, w, len(v))
+    pts = " ".join(f"{a:.1f},{b:.1f}" for a, b in zip(x, y))
+    line, fill = ("#0F6E56", "#E1F5EE") if up else ("#A32D2D", "#FCEBEB")
+    return (f'<svg viewBox="0 0 {w} {h}" preserveAspectRatio="none">'
+            f'<polygon points="0,{h} {pts} {w},{h}" fill="{fill}"/>'
+            f'<polyline points="{pts}" fill="none" stroke="{line}" stroke-width="2" '
+            f'stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>')
+
+
+def page_home():
+    stats = c_stats(prices, rf)
+    st.markdown(f'''<div class="home-head"><div><h1>PSU Bank Analytics</h1>
+    <p>Portfolio optimisation · ARDL · Algorithmic trading</p></div>
+    <span class="home-pill">{period_label} · {prices.index.min():%d %b %Y} → {prices.index.max():%d %b %Y}</span></div>''',
+                unsafe_allow_html=True)
+
+    # ---- Ticker cards ----
+    st.markdown('<div class="sec-title">Your four banks</div>', unsafe_allow_html=True)
+    cols = st.columns(len(BANKS), gap="medium")
+    for col, b in zip(cols, BANKS):
+        r = float(stats.loc[b, "Total return"])
+        up = r >= 0
+        col.markdown(
+            f'<div class="tick"><div class="tick-top"><div><div class="tick-sym">{b}</div>'
+            f'<div class="tick-name">{BANK_NAMES.get(b, "")}</div></div>'
+            f'<span class="tick-pill {"up" if up else "down"}">{"▲" if up else "▼"} {r:+.1%}</span></div>'
+            f'<div class="tick-px">₹{prices[b].iloc[-1]:,.2f}</div>{sparkline(prices[b], up)}'
+            f'<div class="tick-meta"><span>Volatility <b>{stats.loc[b, "Ann. volatility"]:.0%}</b></span>'
+            f'<span>Max DD <b>{stats.loc[b, "Max drawdown"]:.0%}</b></span></div></div>',
+            unsafe_allow_html=True)
+
+    # ---- Analysis tiles ----
+    st.write("")
+    st.markdown('<div class="sec-title">Explore the analysis</div>', unsafe_allow_html=True)
+    po = c_portfolio(prices, rf, 1.0, 2000)
+    ms = po["perf"].loc["Max Sharpe"]
+    top_w = po["weights"]["Max Sharpe"].idxmax()
+    corr = an.daily_returns(prices).corr().values[np.triu_indices(len(BANKS), 1)].mean()
+    tiles = [
+        ("portfolio", "Portfolio Optimisation", "Optimal allocations, the efficient frontier and risk–return trade-offs.",
+         f"Max Sharpe {ms['Sharpe']:.2f} · top: {top_w}"),
+        ("ardl", "ARDL Model", "Lag effects between the banks, model fit and diagnostic tests.",
+         f"Avg. correlation {corr:.2f}"),
+        ("algo", "Algorithmic Trading", "Trading signals, strategy backtests and performance vs buy-and-hold.",
+         f"{len(an.STRATEGY_DEFAULTS)} strategies × {len(BANKS)} banks"),
+    ]
+    cols = st.columns(3, gap="medium")
+    for col, (sec, title, desc, stat) in zip(cols, tiles):
+        with col:
+            with st.container(key=f"tile_{sec}"):
+                st.markdown(f'<div class="tile-title">{title}</div><div class="tile-desc">{desc}</div>'
+                            f'<span class="tile-stat">{stat}</span>', unsafe_allow_html=True)
+                st.button("Explore  →", key=f"home_{sec}", on_click=nav, args=(sec,), width="stretch")
+
+    # ---- Quick links ----
+    st.write("")
+    q1, q2, _ = st.columns([1, 1, 2])
+    with q1.container(key="quick_data"):
+        st.button("Data & EDA", key="home_data", on_click=nav, args=("data",), width="stretch")
+    with q2.container(key="quick_compare"):
+        st.button("1Y vs 5Y comparison", key="home_compare", on_click=nav, args=("compare",), width="stretch")
 
 
 # ===========================================================================
