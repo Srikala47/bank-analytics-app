@@ -205,6 +205,40 @@ h1, h2, h3, h4 { font-family: 'Poppins', sans-serif !important; letter-spacing: 
 }
 [data-testid="stMain"] .st-key-home_analysis .stButton button p { color:#000 !important; font-size:1rem; }
 [data-testid="stMain"] .st-key-home_analysis .stButton button strong { color:#000 !important; font-size:1.35rem; }
+
+/* Consistent light-mode contrast and restrained financial dashboard styling. */
+.stApp { background:#f2f5f8 !important; color:#000 !important; }
+[data-testid="stMain"] h1, [data-testid="stMain"] h2, [data-testid="stMain"] h3,
+[data-testid="stMain"] h4, [data-testid="stMain"] p, [data-testid="stMain"] label,
+[data-testid="stMain"] li, [data-testid="stMain"] [data-testid="stMetricLabel"] *,
+[data-testid="stMain"] [data-testid="stMetricValue"], .insight *, .crumb { color:#000 !important; }
+.hero { background:#e5edf3; border:1px solid #cbd7e2; box-shadow:none; }
+.hero h1, .hero p, .hero .crumb { color:#000 !important; }
+[data-testid="stSidebar"] { background:#edf2f5 !important; }
+[data-testid="stSidebar"] .stButton button { background:transparent; border:1px solid transparent; }
+[data-testid="stSidebar"] .stButton button p { font-size:1rem; color:#000 !important; }
+[data-testid="stSidebar"] [data-testid="stColumn"] .stButton button,
+[data-testid="stSidebar"] [data-testid="column"] .stButton button { background:transparent; border:0; border-left:2px solid #bdcbd5; border-radius:0; padding:0.35rem 0.65rem; }
+[data-testid="stSidebar"] .stButton button:hover { background:#dce6ed; }
+[data-testid="stSidebar"] button[kind="primary"], [data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] { background:#d8e7e8 !important; }
+[data-testid="stMain"] .st-key-home_analysis [data-testid="stVerticalBlockBorderWrapper"] { background:#fff; border:1px solid #cbd7e2; border-radius:14px; }
+[data-testid="stMain"] .st-key-home_analysis .stButton button { height:auto; min-height:0; padding:0.45rem 0.55rem; border:0; border-radius:5px; background:transparent; box-shadow:none; align-items:center; }
+[data-testid="stMain"] .st-key-home_analysis .stButton button p { font-size:1rem; color:#000 !important; }
+[data-testid="stMain"] .st-key-home_analysis .stButton button:hover { background:#e5edf3; }
+[data-testid="stMain"] .st-key-home_analysis [class*="st-key-home_"] > div .stButton button { border-left:2px solid #cbd7e2; }
+.home-desc { color:#000; font-size:.92rem; min-height:4.5rem; padding:0 .5rem; }
+.sub-label { color:#000; font-size:.78rem; font-weight:600; letter-spacing:.08em; padding:.5rem; border-top:1px solid #dce3ea; }
+[data-testid="stMetric"] { background:#fff; border:1px solid #cbd7e2; border-radius:10px; padding:14px 16px; }
+[data-testid="stMetricLabel"] p { font-size:1rem !important; font-weight:600; }
+[data-testid="stMetricValue"] { font-size:1.65rem !important; }
+[data-testid="stMain"] [data-testid="stMetric"] { box-shadow:none; margin-bottom:0; }
+[data-testid="stMain"] .st-key-home_analysis [data-testid="stVerticalBlockBorderWrapper"] { min-height:480px; }
+[data-testid="stMain"] .st-key-home_analysis [data-testid="stVerticalBlockBorderWrapper"] > div { height:100%; }
+[data-testid="stMain"] .st-key-home_analysis .stButton button p { font-weight:500; }
+[data-testid="stMain"] .st-key-home_analysis [class*="st-key-homecard_"] > div > div > div > .stButton:first-child button p { font-weight:700; font-size:1.15rem; }
+[data-testid="stMain"] .st-key-home_analysis .stButton button { cursor:pointer; }
+
+[data-testid="stPlotlyChart"] { background:#fff; border:1px solid #cbd7e2; border-radius:10px; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -243,8 +277,12 @@ def insight(title: str, bullets: list[str], how: str | None = None):
 
 def chart(fig, height=440):
     fig.update_layout(height=height, template="plotly_white", margin=dict(l=10, r=10, t=50, b=10),
-                      font=dict(family="Inter, sans-serif"), legend_title=None,
-                      paper_bgcolor="rgba(0,0,0,0)")
+                      font=dict(family="Inter, sans-serif", color="#17212b", size=13), legend_title=None,
+                      paper_bgcolor="#ffffff", plot_bgcolor="#f5f7fa",
+                      colorway=["#285780", "#36877f", "#ad783e", "#755a87", "#65788b"])
+    fig.update_xaxes(gridcolor="#dce3ea", linecolor="#aab8c5", zerolinecolor="#aab8c5", title_font_color="#17212b", tickfont_color="#17212b")
+    fig.update_yaxes(gridcolor="#dce3ea", linecolor="#aab8c5", zerolinecolor="#aab8c5", title_font_color="#17212b", tickfont_color="#17212b")
+    fig.update_layout(legend=dict(font=dict(color="#17212b")), title_font_color="#17212b")
     st.plotly_chart(fig, width="stretch")
 
 
@@ -474,8 +512,13 @@ def page_home():
         cols = st.columns(3, gap="large")
         for col, (sec, title, desc) in zip(cols, home_sections):
             with col:
-                st.button(f"**{title}**\n\n{desc}", key=f"home_{sec}",
-                          on_click=nav, args=(sec,), width="stretch")
+                with st.container(border=True, key=f"homecard_{sec}"):
+                    st.button(title, key=f"home_{sec}", on_click=nav, args=(sec,), width="stretch")
+                    st.markdown(f'<div class="home-desc">{desc}</div>', unsafe_allow_html=True)
+                    st.markdown('<div class="sub-label">SUBFOLDERS</div>', unsafe_allow_html=True)
+                    for vk, label_text, _ in VIEWS[sec]:
+                        st.button(label_text, key=f"home_{sec}_{vk}", on_click=nav,
+                                  args=(sec, vk), width="stretch")
 
 
 # ===========================================================================
@@ -604,7 +647,7 @@ def page_portfolio(v: str):
         sims, fr = po["sims"], po["frontier"]
         fig = go.Figure()
         fig.add_trace(go.Scatter(x=sims["Volatility"], y=sims["Return"], mode="markers", name="Random portfolios",
-                                 marker=dict(size=4, color=sims["Sharpe"], colorscale="Viridis", opacity=0.55,
+                                 marker=dict(size=4, color=sims["Sharpe"], colorscale="Blues", opacity=0.55,
                                              showscale=True, colorbar=dict(title="Sharpe"))))
         if len(fr):
             fig.add_trace(go.Scatter(x=fr["Volatility"], y=fr["Return"], mode="lines", name="Efficient frontier",
@@ -654,15 +697,18 @@ def page_portfolio(v: str):
            "weight is between 0% and the maximum set in Portfolio settings.")
 
     elif v == "scorecard":
-        c = st.columns(3)
+        st.markdown("### Portfolio comparison")
+        c = st.columns(3, gap="medium")
         for col, name in zip(c, perf.index):
-            col.markdown(f"#### {name}")
-            col.metric("Expected return", f"{perf.loc[name, 'Exp. return']:.2%}")
-            col.metric("Volatility", f"{perf.loc[name, 'Volatility']:.2%}")
-            col.metric("Sharpe ratio", f"{perf.loc[name, 'Sharpe']:.2f}")
+            with col:
+                with st.container(border=True):
+                    st.markdown(f"#### {name}")
+                    st.metric("Expected return", f"{perf.loc[name, 'Exp. return']:.2%}")
+                    st.metric("Volatility", f"{perf.loc[name, 'Volatility']:.2%}")
+                    st.metric("Sharpe ratio", f"{perf.loc[name, 'Sharpe']:.2f}")
         long = perf[["Exp. return", "Volatility"]].reset_index().melt(id_vars="Portfolio", var_name="Measure")
         fig = px.bar(long, x="Portfolio", y="value", color="Measure", barmode="group", text_auto=".1%",
-                     title="Return vs risk", color_discrete_sequence=["#2563eb", "#f59e0b"])
+                     title="Return vs risk", color_discrete_sequence=["#285780", "#36877f"])
         fig.update_layout(yaxis_tickformat=".0%", yaxis_title="")
         chart(fig, 380)
         insight("Which portfolio wins?", [
@@ -675,7 +721,7 @@ def page_portfolio(v: str):
     elif v == "growth":
         g = po["growth"]
         fig = px.line(g, title="Growth of ₹1 (in-sample)", labels={"value": "₹", "variable": ""},
-                      color_discrete_sequence=["#ef4444", "#2563eb", "#64748b"])
+                      color_discrete_sequence=["#285780", "#36877f", "#ad783e"])
         fig.update_layout(hovermode="x unified")
         chart(fig, 440)
         fin = g.iloc[-1].sort_values(ascending=False)
@@ -941,7 +987,7 @@ def page_algo(v: str):
     elif v == "equity":
         eq = pd.DataFrame({"Strategy": capital * bt["equity"], "Buy & Hold": capital * bt["bh"]})
         fig = px.line(eq, title=f"Growth of {inr(capital)}", labels={"value": "₹", "variable": ""},
-                      color_discrete_sequence=["#2563eb", "#94a3b8"])
+                      color_discrete_sequence=["#285780", "#36877f"])
         fig.update_layout(hovermode="x unified")
         chart(fig, 460)
         insight("Money made", [
@@ -954,7 +1000,7 @@ def page_algo(v: str):
     elif v == "drawdown":
         ddf = pd.DataFrame({"Strategy": an.drawdown_series(bt["equity"]), "Buy & Hold": an.drawdown_series(bt["bh"])})
         fig = px.line(ddf, title="Drawdown", labels={"value": "Drawdown", "variable": ""},
-                      color_discrete_sequence=["#2563eb", "#94a3b8"])
+                      color_discrete_sequence=["#285780", "#36877f"])
         fig.update_traces(fill="tozeroy")
         fig.update_layout(yaxis_tickformat=".0%", hovermode="x unified")
         chart(fig, 440)
@@ -1018,7 +1064,7 @@ def page_algo(v: str):
 
     elif v == "heatmap":
         grid = c_grid(price, cost, rf, years)
-        fig = px.imshow(grid.astype(float), text_auto=".2f", color_continuous_scale="RdYlGn", aspect="auto",
+        fig = px.imshow(grid.astype(float), text_auto=".2f", color_continuous_scale="Blues", aspect="auto",
                         title=f"{bank}: Sharpe ratio for each SMA pair", labels=dict(color="Sharpe"))
         chart(fig, 500)
         stacked = grid.astype(float).stack().dropna()
@@ -1045,7 +1091,7 @@ def page_compare(v: str):
         cg = pd.DataFrame({k: c_stats(df, rf)["CAGR"] for k, df in data_by_period.items()})
         fig = px.bar(cg.reset_index(names="Bank").melt(id_vars="Bank", var_name="Window", value_name="CAGR"),
                      x="Bank", y="CAGR", color="Window", barmode="group", text_auto=".0%",
-                     title="CAGR: 1 Year vs 5 Years", color_discrete_sequence=["#f59e0b", "#2563eb"])
+                     title="CAGR: 1 Year vs 5 Years", color_discrete_sequence=["#ad783e", "#285780"])
         fig.update_layout(yaxis_tickformat=".0%")
         chart(fig, 400)
         r1, r5 = cg["1 Year"].rank(ascending=False), cg["5 Years"].rank(ascending=False)
@@ -1064,7 +1110,7 @@ def page_compare(v: str):
         ms = pd.DataFrame({k: r["weights"]["Max Sharpe"] for k, r in pw.items()})
         fig = px.bar(ms.reset_index(names="Bank").melt(id_vars="Bank", var_name="Window", value_name="Weight"),
                      x="Bank", y="Weight", color="Window", barmode="group", text_auto=".0%",
-                     title="Max-Sharpe weights", color_discrete_sequence=["#f59e0b", "#2563eb"])
+                     title="Max-Sharpe weights", color_discrete_sequence=["#ad783e", "#285780"])
         fig.update_layout(yaxis_tickformat=".0%")
         chart(fig, 400)
         shift = (ms["1 Year"] - ms["5 Years"]).abs().sum() / 2
