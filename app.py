@@ -239,6 +239,25 @@ h1, h2, h3, h4 { font-family: 'Poppins', sans-serif !important; letter-spacing: 
 [data-testid="stMain"] .st-key-home_analysis .stButton button { cursor:pointer; }
 
 [data-testid="stPlotlyChart"] { background:#fff; border:1px solid #cbd7e2; border-radius:10px; }
+
+/* Final light-theme refinements */
+.hero .badge { color:#172b3b !important; background:#f7fafc !important; border:1px solid #b8c9d5; }
+.hero .crumb, .hero p, .hero h1 { color:#111 !important; }
+[data-testid="stMain"] .st-key-home_analysis [data-testid="stVerticalBlockBorderWrapper"] { min-height:170px; background:#fff; }
+[data-testid="stMain"] .st-key-home_analysis .stButton button p { font-size:1.35rem !important; font-weight:700; }
+[data-testid="stMain"] .st-key-home_analysis .home-desc { min-height:0; padding:0 .5rem .6rem; }
+[data-testid="stMain"] .st-key-home_analysis .stButton button { justify-content:flex-start; }
+.return-panel, .matrix-wrap { background:#fff; border:1px solid #c7d4df; border-radius:12px; padding:12px; color:#111; }
+.return-row { display:flex; justify-content:space-between; align-items:center; padding:14px 8px; border-bottom:1px solid #dce5ec; gap:8px; }
+.return-row:last-child { border-bottom:0; }
+.return-row strong { font-size:1.3rem; color:#173e58; }
+.matrix-wrap { overflow-x:auto; }
+.matrix { width:100%; border-collapse:collapse; text-align:center; font-variant-numeric:tabular-nums; color:#172b3b; }
+.matrix th, .matrix td { padding:12px 8px; border:1px solid #c9d6e0; }
+.matrix th { background:#e1ebf2; font-weight:700; }
+.matrix td { background:#f6f9fb; }
+.matrix td.diag { background:#d6e9e8; font-weight:700; }
+[data-testid="stDataFrame"] { background:#f5f8fb !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -515,10 +534,7 @@ def page_home():
                 with st.container(border=True, key=f"homecard_{sec}"):
                     st.button(title, key=f"home_{sec}", on_click=nav, args=(sec,), width="stretch")
                     st.markdown(f'<div class="home-desc">{desc}</div>', unsafe_allow_html=True)
-                    st.markdown('<div class="sub-label">SUBFOLDERS</div>', unsafe_allow_html=True)
-                    for vk, label_text, _ in VIEWS[sec]:
-                        st.button(label_text, key=f"home_{sec}_{vk}", on_click=nav,
-                                  args=(sec, vk), width="stretch")
+
 
 
 # ===========================================================================
@@ -681,10 +697,13 @@ def page_portfolio(v: str):
         for i, col in enumerate(W.columns, start=1):
             fig.add_trace(go.Pie(labels=W.index, values=W[col].round(4), hole=0.55, sort=False,
                                  marker=dict(colors=[color_map[b] for b in W.index]),
-                                 textinfo="label+percent", name=col), 1, i)
-        fig.update_layout(title="Portfolio weights", showlegend=False)
+                                 textinfo="none", hovertemplate="%{label}: %{percent}<extra></extra>", name=col), 1, i)
+        fig.update_layout(title="Portfolio weights", showlegend=True,
+                          legend=dict(orientation="h", x=0.5, xanchor="center", y=-0.08))
         chart(fig, 420)
-        st.dataframe(style(W, pct_cols=W.columns), width="stretch")
+        headers = "".join(f"<th>{col}</th>" for col in W.columns)
+        rows = "".join("<tr><th>" + str(bank) + "</th>" + "".join(f"<td>{W.loc[bank, col]:.2%}</td>" for col in W.columns) + "</tr>" for bank in W.index)
+        st.markdown(f'<div class="matrix-wrap"><table class="matrix"><thead><tr><th>Bank</th>{headers}</tr></thead><tbody>{rows}</tbody></table></div>', unsafe_allow_html=True)
         wms = W["Max Sharpe"].sort_values(ascending=False)
         zero = [b for b in BANKS if W.loc[b, "Max Sharpe"] < 0.01]
         insight("How the money is allocated", [
@@ -732,11 +751,19 @@ def page_portfolio(v: str):
         ], "The lines assume the portfolio is rebalanced to its target weights every day.")
 
     elif v == "inputs":
-        c1, c2 = st.columns([1, 2])
-        c1.markdown("**Expected annual return (μ)**")
-        c1.dataframe(po["mu"].to_frame("μ").style.format("{:.2%}"), width="stretch")
-        c2.markdown("**Annualised covariance matrix (Σ)**")
-        c2.dataframe(po["cov"].style.format("{:.4f}"), width="stretch")
+        c1, c2 = st.columns([1, 2], gap="large")
+        with c1:
+            st.markdown("### Expected annual return (μ)")
+            rows = "".join(f'<div class="return-row"><span>{bank}</span><strong>{val:.2%}</strong></div>' for bank, val in po["mu"].items())
+            st.markdown(f'<div class="return-panel">{rows}</div>', unsafe_allow_html=True)
+        with c2:
+            st.markdown("### Annualised covariance matrix (Σ)")
+            cov = po["cov"]
+            headers = "".join(f'<th>{bank}</th>' for bank in cov.columns)
+            rows = "".join('<tr><th>' + str(bank) + '</th>' + ''.join(
+                f'<td class="{"diag" if i == j else ""}">{cov.iloc[i,j]:.4f}</td>' for j in range(len(cov.columns))) + '</tr>'
+                for i, bank in enumerate(cov.index))
+            st.markdown(f'<div class="matrix-wrap"><table class="matrix"><thead><tr><th>Σ</th>{headers}</tr></thead><tbody>{rows}</tbody></table></div>', unsafe_allow_html=True)
         insight("Where the numbers come from", [
             "μ = average daily return × 252.  Σ = covariance of daily returns × 252.",
             f"The optimiser maximises (μ·w − {rf:.1%}) ÷ √(wᵀΣw) for Max Sharpe, or minimises √(wᵀΣw) for "
