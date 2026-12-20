@@ -258,6 +258,15 @@ h1, h2, h3, h4 { font-family: 'Poppins', sans-serif !important; letter-spacing: 
 .matrix td { background:#f6f9fb; }
 .matrix td.diag { background:#d6e9e8; font-weight:700; }
 [data-testid="stDataFrame"] { background:#f5f8fb !important; }
+
+/* Final home tiles and compact model input headings */
+[data-testid="stMain"] .st-key-home_analysis [data-testid="stVerticalBlockBorderWrapper"] {
+ min-height:210px; border:1px solid #cbd7e2 !important; border-top:4px solid #326c78 !important;
+ border-radius:18px; box-shadow:0 6px 18px rgba(30,52,70,.08); background:#fff;
+}
+[data-testid="stMain"] .st-key-home_analysis .stButton button {width:fit-content; height:auto; padding:8px 10px;}
+[data-testid="stMain"] .st-key-home_analysis .stButton button p {font-size:1.45rem !important; font-weight:700;}
+.input-heading {font-size:1.4rem; font-weight:700; color:#111; margin:0 0 14px; line-height:1.3;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -664,7 +673,7 @@ def page_portfolio(v: str):
         fig = go.Figure()
         fig.add_trace(go.Scatter(x=sims["Volatility"], y=sims["Return"], mode="markers", name="Random portfolios",
                                  marker=dict(size=4, color=sims["Sharpe"], colorscale="Blues", opacity=0.55,
-                                             showscale=True, colorbar=dict(title="Sharpe"))))
+                                             showscale=True, colorbar=dict(title="Sharpe ratio", thickness=14))))
         if len(fr):
             fig.add_trace(go.Scatter(x=fr["Volatility"], y=fr["Return"], mode="lines", name="Efficient frontier",
                                      line=dict(color="#0f172a", width=3)))
@@ -680,6 +689,9 @@ def page_portfolio(v: str):
                           yaxis_title="Expected annual return", xaxis_tickformat=".0%", yaxis_tickformat=".0%",
                           legend=dict(orientation="h", y=-0.18))
         chart(fig, 540)
+        st.caption("Reading the chart: the horizontal axis is annual volatility; the vertical axis is expected annual return. The colour scale shows the Sharpe ratio of each simulated portfolio, not a separate point on the frontier.")
+        st.markdown("**Sharpe ratio = (expected annual return − risk-free rate) ÷ annual volatility.**")
+        st.write(f"Risk-free rate: {rf:.1%}. Higher Sharpe means higher excess return per unit of volatility. The star marks the maximum-Sharpe portfolio; the dark line is the efficient frontier. Individual bank markers and simulated portfolios need not lie on it.")
         beat = (sims["Sharpe"] < ms["Sharpe"]).mean() if len(sims) else np.nan
         insight("What the frontier tells us", [
             f"The <b>Max Sharpe</b> portfolio (★) expects <b>{ms['Exp. return']:.1%}</b> a year at "
@@ -704,6 +716,28 @@ def page_portfolio(v: str):
         headers = "".join(f"<th>{col}</th>" for col in W.columns)
         rows = "".join("<tr><th>" + str(bank) + "</th>" + "".join(f"<td>{W.loc[bank, col]:.2%}</td>" for col in W.columns) + "</tr>" for bank in W.index)
         st.markdown(f'<div class="matrix-wrap"><table class="matrix"><thead><tr><th>Bank</th>{headers}</tr></thead><tbody>{rows}</tbody></table></div>', unsafe_allow_html=True)
+        st.markdown("### Build your own portfolio")
+        st.caption("Assign a percentage to each bank. Weights must total 100% to calculate the portfolio metrics.")
+        custom_cols = st.columns(len(BANKS))
+        custom = np.array([col.number_input(f"{bank} weight (%)", min_value=0.0, max_value=100.0,
+                          value=100.0 / len(BANKS), step=1.0, key=f"custom_weight_{bank}")
+                          for col, bank in zip(custom_cols, BANKS)], dtype=float)
+        total = float(custom.sum())
+        st.write(f"Total allocated: **{total:.2f}%**")
+        if abs(total - 100.0) < 0.0001:
+            w = custom / 100.0
+            mu = po["mu"].reindex(BANKS).to_numpy(dtype=float)
+            cov = po["cov"].loc[BANKS, BANKS].to_numpy(dtype=float)
+            ret = float(w @ mu)
+            vol = float(np.sqrt(max(0.0, w @ cov @ w)))
+            sharpe = (ret - rf) / vol if vol > 0 else np.nan
+            a, b, c = st.columns(3)
+            a.metric("Expected annual return", f"{ret:.2%}")
+            b.metric("Annual volatility", f"{vol:.2%}")
+            c.metric("Sharpe ratio", f"{sharpe:.2f}" if np.isfinite(sharpe) else "N/A")
+            st.caption("Calculated using the same annualised returns, covariance matrix and risk-free rate as the optimiser. These are historical estimates, not forecasts.")
+        else:
+            st.info("Adjust the weights to total 100% to see your portfolio metrics.")
         wms = W["Max Sharpe"].sort_values(ascending=False)
         zero = [b for b in BANKS if W.loc[b, "Max Sharpe"] < 0.01]
         insight("How the money is allocated", [
@@ -753,11 +787,11 @@ def page_portfolio(v: str):
     elif v == "inputs":
         c1, c2 = st.columns([1, 2], gap="large")
         with c1:
-            st.markdown("### Expected annual return (μ)")
+            st.markdown('<div class="input-heading">Expected annual return <span style="white-space:nowrap">(μ)</span></div>', unsafe_allow_html=True)
             rows = "".join(f'<div class="return-row"><span>{bank}</span><strong>{val:.2%}</strong></div>' for bank, val in po["mu"].items())
             st.markdown(f'<div class="return-panel">{rows}</div>', unsafe_allow_html=True)
         with c2:
-            st.markdown("### Annualised covariance matrix (Σ)")
+            st.markdown('<div class="input-heading">Annualised covariance matrix (Σ)</div>', unsafe_allow_html=True)
             cov = po["cov"]
             headers = "".join(f'<th>{bank}</th>' for bank in cov.columns)
             rows = "".join('<tr><th>' + str(bank) + '</th>' + ''.join(
