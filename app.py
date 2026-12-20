@@ -339,6 +339,40 @@ h1, h2, h3, h4 { font-family: 'Poppins', sans-serif !important; letter-spacing: 
 .fc-lbl { text-transform:uppercase; letter-spacing:.07em; font-size:.72rem; font-weight:600; color:#6b7686; }
 .fc-val { font-family:'Poppins',sans-serif; font-weight:700; font-size:1.45rem; margin-top:4px; }
 .fc-sub { font-size:.8rem; color:#6b7686; margin-top:2px; }
+/* ---------- Plain-language guide box ---------- */
+.guide { background:#fff; border:1px solid #dce5ed; border-radius:16px; padding:16px 22px; margin:6px 0 14px; }
+.guide .gt { font-family:'Poppins',sans-serif; font-weight:600; font-size:1.02rem; color:#15354a; margin-bottom:8px; }
+.guide-row { display:flex; gap:12px; align-items:flex-start; padding:7px 0; border-bottom:1px dashed #e3eaf0;
+  color:#1e293b; font-size:.94rem; line-height:1.5; }
+.guide-row:last-child { border-bottom:0; }
+.guide-key { flex:0 0 150px; font-weight:600; color:#15354a; }
+.formula { background:#f3f6fb; border:1px solid #dde1f7; border-radius:12px; padding:12px 16px; margin-top:10px;
+  color:#1e293b; font-size:.94rem; }
+.formula b.f { color:#3b3f9e; }
+/* ---------- Light inputs everywhere (fallback if the light theme file is missing) ---------- */
+[data-testid="stNumberInputContainer"], [data-baseweb="input"], [data-baseweb="base-input"],
+[data-testid="stTextInput"] [data-baseweb="input"] {
+  background:#fff !important; border:1px solid #cbd7e2 !important; border-radius:10px !important; }
+[data-testid="stNumberInput"] input, [data-testid="stTextInput"] input, [data-baseweb="base-input"] input {
+  background:#fff !important; color:#0b1a26 !important; -webkit-text-fill-color:#0b1a26 !important; caret-color:#0b1a26; }
+[data-testid="stNumberInput"] button { background:#e8f3f1 !important; color:#16827b !important; border:none !important; }
+[data-testid="stNumberInput"] button:hover { background:#16827b !important; color:#fff !important; }
+[data-testid="stNumberInput"] button svg { fill:currentColor !important; }
+[data-testid="stSelectbox"] [data-baseweb="select"] > div, [data-testid="stMultiSelect"] [data-baseweb="select"] > div {
+  background:#fff !important; border:1px solid #cbd7e2 !important; border-radius:10px !important; }
+[data-testid="stSelectbox"] [data-baseweb="select"] div, [data-testid="stSelectbox"] [data-baseweb="select"] span,
+[data-testid="stMultiSelect"] [data-baseweb="select"] div { background-color:transparent !important; color:#0b1a26 !important;
+  -webkit-text-fill-color:#0b1a26 !important; }
+[data-testid="stSelectbox"] svg, [data-testid="stMultiSelect"] svg { fill:#16827b !important; color:#16827b !important; }
+[data-baseweb="popover"] ul, [data-baseweb="popover"] [role="listbox"], [data-baseweb="menu"] {
+  background:#fff !important; border:1px solid #cbd7e2 !important; border-radius:10px !important; }
+[data-baseweb="popover"] li, [data-baseweb="popover"] li * { background:#fff !important; color:#0b1a26 !important; }
+[data-baseweb="popover"] li:hover, [data-baseweb="popover"] li[aria-selected="true"] { background:#e8f3f1 !important; }
+[data-baseweb="radio"] > div:first-child { background:#fff !important; border:2px solid #9fb3c3 !important; }
+[data-baseweb="radio"]:has(input:checked) > div:first-child { background:#16827b !important; border-color:#16827b !important; }
+[data-baseweb="radio"]:has(input:checked) > div:first-child > div { background:#fff !important; }
+[data-testid="stSidebar"] [data-testid="stExpander"] summary { background:#fff !important; }
+.pfc-sub { min-height:1.2em; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -841,20 +875,41 @@ def page_portfolio(v: str):
                           yaxis_title="Expected annual return", xaxis_tickformat=".0%", yaxis_tickformat=".0%",
                           legend=dict(orientation="h", y=-0.18))
         chart(fig, 540)
-        st.caption("Reading the chart: the horizontal axis is annual volatility; the vertical axis is expected annual return. The colour scale shows the Sharpe ratio of each simulated portfolio, not a separate point on the frontier.")
-        st.markdown("**Sharpe ratio = (expected annual return − risk-free rate) ÷ annual volatility.**")
-        st.write(f"Risk-free rate: {rf:.1%}. Higher Sharpe means higher excess return per unit of volatility. The star marks the maximum-Sharpe portfolio; the dark line is the efficient frontier. Individual bank markers and simulated portfolios need not lie on it.")
+        single_min_vol = float(np.sqrt(np.diag(po["cov"])).min())
+        guide = [
+            ("Each dot", f"One possible way to split your money across the four banks. We tried "
+                         f"{len(sims):,} random splits."),
+            ("Left → right", "Risk (annual volatility): how much the portfolio's value swings in a year. "
+                             "Further right = a bumpier ride."),
+            ("Bottom → top", "Expected return per year, based on the past."),
+            ("Dot colour", "The Sharpe ratio of that split: return earned per unit of risk. Darker blue = a better deal."),
+            ("Black curve", "The efficient frontier: the highest return you can get for each level of risk. "
+                            "Any portfolio below the curve could earn more without taking extra risk."),
+            ("Coloured dots", "Each bank on its own (100% in one bank)."),
+        ]
+        st.markdown('<div class="guide"><div class="gt">How to read this chart</div>'
+                    + "".join(f'<div class="guide-row"><span class="guide-key">{k}</span><span>{t}</span></div>'
+                              for k, t in guide)
+                    + f'<div class="formula"><b class="f">Sharpe ratio = (Expected return − Risk-free rate) ÷ Volatility</b><br>'
+                      f'Example, Max Sharpe: ({ms["Exp. return"]:.1%} − {rf:.1%}) ÷ {ms["Volatility"]:.1%} = '
+                      f'<b>{ms["Sharpe"]:.2f}</b>. In words: for every 1% of risk taken, this portfolio earned '
+                      f'{ms["Sharpe"]:.2f}% more than a safe government T-bill paying {rf:.1%}.</div></div>',
+                    unsafe_allow_html=True)
         beat = (sims["Sharpe"] < ms["Sharpe"]).mean() if len(sims) else np.nan
+        mv_note = (f"That is lower than even the calmest single bank ({single_min_vol:.1%}), because the banks don't "
+                   "always move together, so some ups and downs cancel out."
+                   if mv["Volatility"] <= single_min_vol + 1e-4 else
+                   "Spreading money across banks reduces risk because they don't always move together.")
         insight("What the frontier tells us", [
-            f"The <b>Max Sharpe</b> portfolio (★) expects <b>{ms['Exp. return']:.1%}</b> a year at "
-            f"<b>{ms['Volatility']:.1%}</b> volatility — Sharpe <b>{ms['Sharpe']:.2f}</b>, better than "
-            f"{beat:.0%} of the {len(sims):,} random portfolios.",
-            f"The <b>Min Variance</b> portfolio (◆) is the safest mix: {mv['Volatility']:.1%} volatility, "
-            f"lower than any single bank's.",
-            f"<b>Equal Weight</b> (●) sits below the frontier — Sharpe {ew['Sharpe']:.2f} vs {ms['Sharpe']:.2f} — "
-            "so simply splitting money 25% each is not efficient.",
-        ], "Each dot is one possible mix of the four banks. The black curve is the efficient frontier: for any level "
-           "of risk, it gives the highest return. Portfolios below the curve are inefficient.")
+            f"<b>Best balance of risk and reward: Max Sharpe (★).</b> It expects about <b>{ms['Exp. return']:.1%}</b> "
+            f"a year with <b>{ms['Volatility']:.1%}</b> volatility. Its Sharpe ratio of <b>{ms['Sharpe']:.2f}</b> is "
+            f"higher than {beat:.0%} of the {len(sims):,} random portfolios.",
+            f"<b>Lowest risk: Min Variance (◆)</b> at <b>{mv['Volatility']:.1%}</b> volatility, with expected return "
+            f"{mv['Exp. return']:.1%}. {mv_note}",
+            f"<b>Equal split, 25% each (●)</b>: Sharpe <b>{ew['Sharpe']:.2f}</b> vs {ms['Sharpe']:.2f}. It sits below "
+            "the curve, so simply dividing money equally leaves return on the table for the risk taken.",
+        ], "Pick the point on the black curve that matches how much risk you can live with. A cautious investor "
+           "stays near the ◆; an investor chasing return per unit of risk picks the ★.")
 
     elif v == "weights":
         fig = make_subplots(rows=1, cols=3, specs=[[{"type": "domain"}] * 3], horizontal_spacing=0.04)
@@ -902,19 +957,32 @@ def page_portfolio(v: str):
             cov = po["cov"].loc[BANKS, BANKS].to_numpy(dtype=float)
             ret, vol = float(w @ mu), float(np.sqrt(max(0.0, w @ cov @ w)))
             shp = (ret - rf) / vol if vol > 0 else np.nan
-            st.markdown('<div class="pf-grid">' + pf_card("Your portfolio", ret, vol, shp)
-                        + pf_card("Max Sharpe", ms["Exp. return"], ms["Volatility"], ms["Sharpe"], "for comparison")
+            st.markdown('<div class="pf-grid">' + pf_card("Your portfolio", ret, vol, shp, "Your weights")
+                        + pf_card("Max Sharpe", ms["Exp. return"], ms["Volatility"], ms["Sharpe"], "Optimiser's best, for comparison")
                         + "<div></div></div>", unsafe_allow_html=True)
         wms = W["Max Sharpe"].sort_values(ascending=False)
+        held = [b for b in BANKS if W.loc[b, "Max Sharpe"] >= 0.01]
         zero = [b for b in BANKS if W.loc[b, "Max Sharpe"] < 0.01]
+        mvw = W["Min Variance"].sort_values(ascending=False)
+        lakh = lambda w_: ", ".join(f"<b>{b}</b> {inr(1e5 * x)}" for b, x in w_.items() if x >= 0.005)
+        if len(held) == 1:
+            ms_line = (f"<b>Max Sharpe puts all its money in {held[0]}.</b> Over this window {held[0]} gave the best "
+                       f"return for the risk it carried, and adding any other bank would have lowered the Sharpe "
+                       f"ratio. Real investors rarely hold one stock — set a cap such as 40% under "
+                       f"⚙️ Portfolio settings → Maximum weight per bank to force diversification.")
+        else:
+            ms_line = (f"<b>Max Sharpe</b> spreads ₹1 lakh as: {lakh(wms)}"
+                       + (f", and leaves out {', '.join(zero)}." if zero else "."))
         insight("How the money is allocated", [
-            f"Max Sharpe puts the most in <b>{wms.index[0]}</b> ({wms.iloc[0]:.0%})"
-            + (f" and leaves out <b>{', '.join(zero)}</b> entirely." if zero else ", and holds all four banks."),
-            f"Min Variance leans towards <b>{W['Min Variance'].idxmax()}</b> ({W['Min Variance'].max():.0%}) — "
-            "the bank that adds the least risk to the mix.",
-            "Weights come from past returns, so they change with the window — compare 1 Year vs 5 Years in the sidebar.",
-        ], "Each donut shows how ₹100 would be split across the banks. No short selling is allowed, so every "
-           "weight is between 0% and the maximum set in Portfolio settings.")
+            ms_line,
+            f"<b>Min Variance</b> (the safest mix) would split ₹1 lakh as: {lakh(mvw)}. It leans on "
+            f"<b>{mvw.index[0]}</b> because that bank's price swung the least, while small amounts in the others "
+            f"smooth out the ups and downs.",
+            "<b>Equal Weight</b> is the simple benchmark: ₹25,000 in each bank, no optimisation.",
+            "These weights come from past returns, so they change with the time window. Switch between 1 Year and "
+            "5 Years in the sidebar to see how stable they are.",
+        ], "Each donut shows how every ₹100 is divided between the banks. Weights are never negative because "
+           "short selling is not allowed, and they always add up to 100%.")
 
     elif v == "scorecard":
         st.markdown('<div class="pf-grid">' + "".join(
@@ -939,11 +1007,17 @@ def page_portfolio(v: str):
         fig.update_layout(hovermode="x unified")
         chart(fig, 440)
         fin = g.iloc[-1].sort_values(ascending=False)
+        start = prices.index[0]
         insight("How each portfolio grew", [
-            "₹1 lakh at the start would now be: " + ", ".join(f"<b>{k}</b> {inr(1e5 * v)}" for k, v in fin.items()) + ".",
-            "These weights were chosen with hindsight on the same data, so this is an in-sample illustration, "
-            "not a forecast.",
-        ], "The lines assume the portfolio is rebalanced to its target weights every day.")
+            f"If you had invested <b>₹1 lakh on {start:%d %b %Y}</b> and kept each portfolio's weights fixed, today "
+            "you would have: " + ", ".join(f"<b>{k}</b> {inr(1e5 * v)} ({v:.1f}×, {v - 1:+.0%})" for k, v in fin.items()) + ".",
+            f"The best performer here was <b>{fin.index[0]}</b>, and the gap to the weakest is "
+            f"<b>{inr(1e5 * (fin.iloc[0] - fin.iloc[-1]))}</b> on the same ₹1 lakh.",
+            "<b>Important:</b> the Max Sharpe and Min Variance weights were chosen using this same period, so they had "
+            "the benefit of hindsight. The chart shows what <i>would have</i> worked, not what <i>will</i> work. "
+            "For a forward-looking view, open <b>Forecast</b>.",
+        ], "Every line starts at ₹1. A line at 3.0 means each ₹1 became ₹3. 'Rebalanced daily' means the portfolio is "
+           "topped up or trimmed every day so the weights stay at their targets.")
 
     elif v == "forecast":
         st.markdown('<div class="sec-note">A Monte Carlo simulation: 5,000 possible futures are generated from the '
@@ -1017,8 +1091,15 @@ def page_portfolio(v: str):
         with c1:
             hf = go.Figure(go.Histogram(x=fc_res["terminal"] * amt, nbinsx=60, marker_color="#36877f", opacity=0.85,
                                         name="Simulated end values"))
-            hf.add_vline(x=amt, line_dash="dot", line_color="#64748b", annotation_text="Invested")
-            hf.add_vline(x=p5, line_dash="dash", line_color="#c2413b", annotation_text="5% VaR")
+            hf.add_vline(x=p5, line_dash="dash", line_color="#c2413b")
+            hf.add_vline(x=amt, line_dash="dot", line_color="#64748b")
+            hf.add_vline(x=med, line_dash="solid", line_color="#285780")
+            for xv, txt, col, yy, anc in [(p5, f"Bad case (5%)<br>{inr(p5)}", "#c2413b", 0.97, "right"),
+                                          (amt, f"Invested<br>{inr(amt)}", "#475569", 0.80, "left"),
+                                          (med, f"Median<br>{inr(med)}", "#285780", 0.63, "left")]:
+                hf.add_annotation(x=xv, y=yy, yref="paper", text=txt, showarrow=False, xanchor=anc,
+                                  xshift=-6 if anc == "right" else 6, align=anc,
+                                  font=dict(size=11, color=col), bgcolor="rgba(255,255,255,0.85)")
             hf.update_layout(title="Distribution of ending values", xaxis_title="₹", yaxis_title="Number of paths",
                              showlegend=False)
             chart(hf, 360)
@@ -1065,11 +1146,26 @@ def page_portfolio(v: str):
                 f'<td class="{"diag" if i == j else ""}">{cov.iloc[i,j]:.4f}</td>' for j in range(len(cov.columns))) + '</tr>'
                 for i, bank in enumerate(cov.index))
             st.markdown(f'<div class="matrix-wrap"><table class="matrix"><thead><tr><th>Σ</th>{headers}</tr></thead><tbody>{rows}</tbody></table></div>', unsafe_allow_html=True)
+        mu_s = po["mu"].sort_values(ascending=False)
+        cov_ = po["cov"]
+        vols = np.sqrt(np.diag(cov_))
+        b0 = cov_.index[0]
+        pair = max(((a, b) for i, a in enumerate(cov_.index) for b in cov_.index[i + 1:]), key=lambda t: cov_.loc[t])
         insight("Where the numbers come from", [
-            "μ = average daily return × 252.  Σ = covariance of daily returns × 252.",
-            f"The optimiser maximises (μ·w − {rf:.1%}) ÷ √(wᵀΣw) for Max Sharpe, or minimises √(wᵀΣw) for "
-            "Min Variance, with weights summing to 100% and no short selling.",
-        ])
+            f"<b>μ (expected annual return)</b> = each bank's average daily return × 252 trading days. "
+            f"Example: <b>{mu_s.index[0]}</b> at {mu_s.iloc[0]:.1%} means that, on average over this window, it grew "
+            f"about {mu_s.iloc[0]:.0%} a year. Lowest: <b>{mu_s.index[-1]}</b> at {mu_s.iloc[-1]:.1%}.",
+            f"<b>Σ (covariance matrix)</b> shows how the banks move together. The shaded diagonal is each bank's own "
+            f"variance (volatility squared). Example: {b0}'s {cov_.loc[b0, b0]:.4f} → √{cov_.loc[b0, b0]:.4f} = "
+            f"<b>{vols[0]:.1%}</b> volatility a year.",
+            f"Off-diagonal numbers are co-movement. Positive means the two banks tend to rise and fall together; "
+            f"the strongest pair here is <b>{pair[0]} & {pair[1]}</b>. The smaller these numbers, the more "
+            "diversification you get by combining them.",
+            f"<b>The optimiser</b> uses only μ and Σ. It tests weight combinations and picks the one with the highest "
+            f"(return − {rf:.1%}) ÷ risk for <b>Max Sharpe</b>, or the lowest risk for <b>Min Variance</b>. Rules: "
+            "weights add up to 100% and none can be negative (no short selling).",
+        ], "Think of μ as 'how fast each bank grew' and Σ as 'how bumpy the ride was and whether the banks bump "
+           "together'. Everything else on these pages is calculated from these two tables.")
 
 
 # ===========================================================================
