@@ -469,6 +469,18 @@ def chart(fig, height=440):
 
 def nav(section: str, view: str | None = None):
     st.session_state.section, st.session_state.view = section, view
+    if section in SECTIONS and section not in st.session_state.open_folders:
+        st.session_state.open_folders = st.session_state.open_folders + [section]  # opening a page opens its folder
+
+
+def toggle_folder(section: str):
+    """Sidebar folder click: open (and go to its page) if closed, close if open."""
+    opened = list(st.session_state.open_folders)
+    if section in opened:
+        opened.remove(section)
+        st.session_state.open_folders = opened
+    else:
+        nav(section)
 
 
 def init(key, value):
@@ -481,6 +493,7 @@ for _k in [k for k in st.session_state.keys() if str(k).startswith("p_")]:
     st.session_state[_k] = st.session_state[_k]
 
 init("section", "home")
+init("open_folders", [])
 init("view", None)
 init("p_period", "1 Year")
 init("p_rf", 6.5)
@@ -582,9 +595,11 @@ with st.sidebar:
     st.button("Home", key="nav_home", on_click=nav, args=("home",), width="stretch",
               type="primary" if st.session_state.section == "home" else "secondary")
     for sec, (icon, title, _) in SECTIONS.items():
-        is_open = st.session_state.section == sec
-        st.button(title, key=f"nav_{sec}", on_click=nav, args=(sec,),
-                  width="stretch", type="primary" if is_open and st.session_state.view is None else "secondary")
+        is_open = sec in st.session_state.open_folders
+        here = st.session_state.section == sec and st.session_state.view is None
+        st.button(f"{'▾' if is_open else '▸'}  {title}", key=f"nav_{sec}", on_click=toggle_folder, args=(sec,),
+                  width="stretch", type="primary" if here else "secondary",
+                  help=("Click to close" if is_open else "Click to open"))
         if is_open:
             for vk, vlabel, _ in VIEWS[sec]:
                 _, col = st.columns([0.1, 0.9])
