@@ -54,6 +54,7 @@ VIEWS = {
         ("weights", "Optimal weights", "How much to put in each bank"),
         ("scorecard", "Portfolio scorecard", "Return, risk and Sharpe compared"),
         ("growth", "Growth of ₹1", "How each portfolio would have grown"),
+        ("forecast", "Forecast", "Simulated future value of each portfolio"),
         ("inputs", "Model inputs", "Expected returns and covariance matrix"),
     ],
     "ardl": [
@@ -298,6 +299,46 @@ h1, h2, h3, h4 { font-family: 'Poppins', sans-serif !important; letter-spacing: 
 [class*="st-key-tile_"] .stButton button p { color:#fff !important; font-weight:600; }
 [class*="st-key-tile_"] .stButton button:hover { background:#0f6b65 !important; }
 [class*="st-key-quick_"] .stButton button { background:#fff; border:1px solid #cbd7e2; border-radius:10px; }
+/* ---------- Portfolio cards (scorecard) ---------- */
+.pf-grid { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:22px; margin:6px 0 18px; }
+.pfc { background:#eef2f6; border:1px solid #e1e7ee; border-radius:20px; padding:22px 18px 10px; }
+.pfc-name { text-align:center; font-family:'Poppins',sans-serif; font-weight:700; font-size:1.4rem;
+  color:#0f1b2d; letter-spacing:-.02em; margin-bottom:16px; }
+.pfc-sub { text-align:center; font-size:.8rem; color:#6b7686; margin:-12px 0 14px; }
+.pfc-box { background:#fff; border:1px solid #edf1f5; border-radius:14px; padding:14px 18px; margin-bottom:12px; }
+.pfc-box.hl { border-color:#dde1f7; box-shadow:0 8px 22px rgba(59,63,158,.12); }
+.pfc-lbl { text-transform:uppercase; letter-spacing:.07em; font-size:.76rem; font-weight:600; color:#6b7686; }
+.pfc-val { font-family:'Poppins',sans-serif; font-weight:700; font-size:1.75rem; margin-top:4px;
+  display:flex; align-items:center; gap:8px; line-height:1.2; }
+.pfc-val svg { width:22px; height:22px; }
+.pos { color:#1f9d6b; } .neg { color:#c2413b; } .navy { color:#1c2a4a; } .indigo { color:#3b3f9e; }
+/* ---------- Weights page ---------- */
+.dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px; vertical-align:0; }
+.sec-title2 { font-family:'Poppins',sans-serif; font-weight:600; font-size:1.25rem; color:#0b1a26; margin:22px 0 4px; }
+.sec-note { color:#4b5d6e; font-size:.9rem; margin-bottom:10px; }
+.alloc { background:#fff; border:1px solid #dce5ed; border-radius:14px; padding:14px 16px; margin:8px 0 16px; }
+.alloc-bar { display:flex; height:14px; border-radius:999px; overflow:hidden; background:#eef2f6; }
+.alloc-bar div { height:100%; }
+.alloc-txt { display:flex; justify-content:space-between; margin-top:8px; font-size:.88rem; color:#3d5163; }
+.alloc-ok { color:#1f9d6b; font-weight:600; } .alloc-bad { color:#b7791f; font-weight:600; }
+/* ---------- Light input boxes in the main area ---------- */
+[data-testid="stMain"] [data-testid="stNumberInputContainer"], [data-testid="stMain"] [data-baseweb="input"],
+[data-testid="stMain"] [data-baseweb="select"] > div {
+  background:#fff !important; border:1px solid #cbd7e2 !important; border-radius:10px !important; }
+[data-testid="stMain"] [data-testid="stNumberInput"] input, [data-testid="stMain"] [data-baseweb="input"] input,
+[data-testid="stMain"] [data-baseweb="select"] * { background:transparent !important; color:#0b1a26 !important;
+  -webkit-text-fill-color:#0b1a26 !important; font-weight:600; }
+[data-testid="stMain"] [data-testid="stNumberInput"] button { background:#e8f3f1 !important; color:#16827b !important;
+  border:none !important; }
+[data-testid="stMain"] [data-testid="stNumberInput"] button:hover { background:#16827b !important; color:#fff !important; }
+[data-testid="stMain"] [data-testid="stNumberInput"] button svg { fill:currentColor !important; }
+/* ---------- Forecast ---------- */
+.fc-grid { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:14px; margin:4px 0 16px; }
+.fc-card { background:#fff; border:1px solid #dce5ed; border-radius:16px; padding:14px 16px; }
+.fc-card.hl { border-color:#dde1f7; box-shadow:0 8px 22px rgba(59,63,158,.10); }
+.fc-lbl { text-transform:uppercase; letter-spacing:.07em; font-size:.72rem; font-weight:600; color:#6b7686; }
+.fc-val { font-family:'Poppins',sans-serif; font-weight:700; font-size:1.45rem; margin-top:4px; }
+.fc-sub { font-size:.8rem; color:#6b7686; margin-top:2px; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -427,6 +468,27 @@ def c_grid(price, cost_bps, rf, years):
     return an.sma_grid(price, range(5, 51, 5), longs, cost_bps, rf)
 
 
+TREND_UP = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" '
+            'stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg>')
+TREND_DOWN = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" '
+              'stroke-linejoin="round"><polyline points="3 7 9 13 13 9 21 17"/><polyline points="15 17 21 17 21 11"/></svg>')
+
+
+def pf_card(name: str, ret: float, vol: float, sharpe: float, sub: str = "") -> str:
+    sub_html = f'<div class="pfc-sub">{sub}</div>' if sub else ""
+    cls, icon = ("pos", TREND_UP) if ret >= 0 else ("neg", TREND_DOWN)
+    sh = f"{sharpe:.2f}" if np.isfinite(sharpe) else "–"
+    return (f'<div class="pfc"><div class="pfc-name">{name}</div>{sub_html}'
+            f'<div class="pfc-box"><div class="pfc-lbl">Expected return</div><div class="pfc-val {cls}">{ret:.2%} {icon}</div></div>'
+            f'<div class="pfc-box"><div class="pfc-lbl">Volatility</div><div class="pfc-val navy">{vol:.2%}</div></div>'
+            f'<div class="pfc-box hl"><div class="pfc-lbl">Sharpe ratio</div><div class="pfc-val indigo">{sh}</div></div></div>')
+
+
+@st.cache_data(show_spinner="Simulating 5,000 future paths…")
+def c_forecast(prices, weights, horizon, method, drift, rf):
+    return an.portfolio_forecast(prices, list(weights), horizon, 5000, method, drift, rf)
+
+
 # ---------------------------------------------------------------------------
 # SIDEBAR — brand, window, folder explorer, settings
 # ---------------------------------------------------------------------------
@@ -501,6 +563,11 @@ for k, v in {"p_maxw": 1.0, "p_nsims": 5000, "p_ardl_dep": BANKS[0], "p_ardl_for
              "p_sma_s": 20, "p_sma_l": 50, "p_macd_f": 12, "p_macd_s": 26, "p_macd_sig": 9,
              "p_rsi_n": 14, "p_rsi_lo": 30, "p_rsi_hi": 70, "p_bb_w": 20, "p_bb_k": 2.0,
              "p_price_mode": "Rebased to 100", "p_sb_metric": "Total return"}.items():
+    init(k, v)
+for _b in BANKS:
+    init(f"p_cw_{_b}", round(100 / len(BANKS), 2))
+for k, v in {"p_fc_port": "Max Sharpe", "p_fc_h": "1 year", "p_fc_amt": 100000,
+             "p_fc_method": "Bootstrap (historical days)", "p_fc_drift": "Historical average"}.items():
     init(k, v)
 if st.session_state.p_ardl_dep not in BANKS:
     st.session_state.p_ardl_dep = BANKS[0]
@@ -790,39 +857,54 @@ def page_portfolio(v: str):
            "of risk, it gives the highest return. Portfolios below the curve are inefficient.")
 
     elif v == "weights":
-        fig = make_subplots(rows=1, cols=3, specs=[[{"type": "domain"}] * 3], subplot_titles=list(W.columns))
+        fig = make_subplots(rows=1, cols=3, specs=[[{"type": "domain"}] * 3], horizontal_spacing=0.04)
         for i, col in enumerate(W.columns, start=1):
-            fig.add_trace(go.Pie(labels=W.index, values=W[col].round(4), hole=0.55, sort=False,
-                                 marker=dict(colors=[color_map[b] for b in W.index]),
-                                 textinfo="none", hovertemplate="%{label}: %{percent}<extra></extra>", name=col), 1, i)
+            vals = W[col].clip(lower=0).round(4)
+            txt = [f"<b>{b}</b><br>{x:.0%}" if x >= 0.04 else "" for b, x in vals.items()]
+            fig.add_trace(go.Pie(labels=W.index, values=vals, hole=0.56, sort=False, direction="clockwise",
+                                 marker=dict(colors=[color_map[b] for b in W.index], line=dict(color="#ffffff", width=2)),
+                                 text=txt, textinfo="text", textposition="inside", insidetextorientation="horizontal",
+                                 textfont=dict(color="#ffffff", size=13, family="Inter, sans-serif"),
+                                 hovertemplate="<b>%{label}</b>: %{percent}<extra></extra>", name=col), 1, i)
         fig.update_layout(title="Portfolio weights", showlegend=True,
-                          legend=dict(orientation="h", x=0.5, xanchor="center", y=-0.08))
-        chart(fig, 420)
-        headers = "".join(f"<th>{col}</th>" for col in W.columns)
-        rows = "".join("<tr><th>" + str(bank) + "</th>" + "".join(f"<td>{W.loc[bank, col]:.2%}</td>" for col in W.columns) + "</tr>" for bank in W.index)
-        st.markdown(f'<div class="matrix-wrap"><table class="matrix"><thead><tr><th>Bank</th>{headers}</tr></thead><tbody>{rows}</tbody></table></div>', unsafe_allow_html=True)
-        st.markdown("### Build your own portfolio")
-        st.caption("Assign a percentage to each bank. Weights must total 100% to calculate the portfolio metrics.")
-        custom_cols = st.columns(len(BANKS))
-        custom = np.array([col.number_input(f"{bank} weight (%)", min_value=0.0, max_value=100.0,
-                          value=100.0 / len(BANKS), step=1.0, key=f"custom_weight_{bank}")
-                          for col, bank in zip(custom_cols, BANKS)], dtype=float)
+                          legend=dict(orientation="h", x=0.5, xanchor="center", y=-0.06))
+        for tr in fig.data:  # portfolio name in the centre of each donut
+            fig.add_annotation(x=sum(tr.domain.x) / 2, y=sum(tr.domain.y) / 2, xref="paper", yref="paper",
+                               text=f"<b>{tr.name.replace(' ', '<br>')}</b>", showarrow=False,
+                               font=dict(size=15, color="#15354a", family="Poppins, sans-serif"))
+        chart(fig, 430)
+        st.markdown(
+            '<div class="matrix-wrap"><table class="matrix"><thead><tr><th>Bank</th>'
+            + "".join(f"<th>{c}</th>" for c in W.columns) + "</tr></thead><tbody>"
+            + "".join(f'<tr><th><span class="dot" style="background:{color_map[b]}"></span>{b}</th>'
+                      + "".join(f"<td>{W.loc[b, c]:.2%}</td>" for c in W.columns) + "</tr>" for b in W.index)
+            + "</tbody></table></div>", unsafe_allow_html=True)
+
+        st.markdown('<div class="sec-title2">Build your own portfolio</div>'
+                    '<div class="sec-note">Give each bank a percentage. When the total reaches 100%, '
+                    'your portfolio is scored with the same inputs as the optimiser.</div>', unsafe_allow_html=True)
+        with st.container(key="custom_w"):
+            ccols = st.columns(len(BANKS))
+            custom = np.array([c.number_input(f"{b} (%)", 0.0, 100.0, step=1.0, key=f"p_cw_{b}")
+                               for c, b in zip(ccols, BANKS)], dtype=float)
         total = float(custom.sum())
-        st.write(f"Total allocated: **{total:.2f}%**")
-        if abs(total - 100.0) < 0.0001:
+        scale = max(total, 100.0)
+        segs = "".join(f'<div style="width:{x / scale * 100:.2f}%;background:{color_map[b]}" title="{b} {x:.0f}%"></div>'
+                       for b, x in zip(BANKS, custom))
+        ok = abs(total - 100.0) < 0.01
+        status = ('<span class="alloc-ok">Ready ✓</span>' if ok else
+                  f'<span class="alloc-bad">{100 - total:+.0f}% to {"add" if total < 100 else "remove"}</span>')
+        st.markdown(f'<div class="alloc"><div class="alloc-bar">{segs}</div><div class="alloc-txt">'
+                    f'<span>Total allocated <b>{total:.0f}%</b></span>{status}</div></div>', unsafe_allow_html=True)
+        if ok:
             w = custom / 100.0
             mu = po["mu"].reindex(BANKS).to_numpy(dtype=float)
             cov = po["cov"].loc[BANKS, BANKS].to_numpy(dtype=float)
-            ret = float(w @ mu)
-            vol = float(np.sqrt(max(0.0, w @ cov @ w)))
-            sharpe = (ret - rf) / vol if vol > 0 else np.nan
-            a, b, c = st.columns(3)
-            a.metric("Expected annual return", f"{ret:.2%}")
-            b.metric("Annual volatility", f"{vol:.2%}")
-            c.metric("Sharpe ratio", f"{sharpe:.2f}" if np.isfinite(sharpe) else "N/A")
-            st.caption("Calculated using the same annualised returns, covariance matrix and risk-free rate as the optimiser. These are historical estimates, not forecasts.")
-        else:
-            st.info("Adjust the weights to total 100% to see your portfolio metrics.")
+            ret, vol = float(w @ mu), float(np.sqrt(max(0.0, w @ cov @ w)))
+            shp = (ret - rf) / vol if vol > 0 else np.nan
+            st.markdown('<div class="pf-grid">' + pf_card("Your portfolio", ret, vol, shp)
+                        + pf_card("Max Sharpe", ms["Exp. return"], ms["Volatility"], ms["Sharpe"], "for comparison")
+                        + "<div></div></div>", unsafe_allow_html=True)
         wms = W["Max Sharpe"].sort_values(ascending=False)
         zero = [b for b in BANKS if W.loc[b, "Max Sharpe"] < 0.01]
         insight("How the money is allocated", [
@@ -835,15 +917,9 @@ def page_portfolio(v: str):
            "weight is between 0% and the maximum set in Portfolio settings.")
 
     elif v == "scorecard":
-        st.markdown("### Portfolio comparison")
-        c = st.columns(3, gap="medium")
-        for col, name in zip(c, perf.index):
-            with col:
-                with st.container(border=True):
-                    st.markdown(f"#### {name}")
-                    st.metric("Expected return", f"{perf.loc[name, 'Exp. return']:.2%}")
-                    st.metric("Volatility", f"{perf.loc[name, 'Volatility']:.2%}")
-                    st.metric("Sharpe ratio", f"{perf.loc[name, 'Sharpe']:.2f}")
+        st.markdown('<div class="pf-grid">' + "".join(
+            pf_card(n, perf.loc[n, "Exp. return"], perf.loc[n, "Volatility"], perf.loc[n, "Sharpe"])
+            for n in perf.index) + "</div>", unsafe_allow_html=True)
         long = perf[["Exp. return", "Volatility"]].reset_index().melt(id_vars="Portfolio", var_name="Measure")
         fig = px.bar(long, x="Portfolio", y="value", color="Measure", barmode="group", text_auto=".1%",
                      title="Return vs risk", color_discrete_sequence=["#285780", "#36877f"])
@@ -868,6 +944,112 @@ def page_portfolio(v: str):
             "These weights were chosen with hindsight on the same data, so this is an in-sample illustration, "
             "not a forecast.",
         ], "The lines assume the portfolio is rebalanced to its target weights every day.")
+
+    elif v == "forecast":
+        st.markdown('<div class="sec-note">A Monte Carlo simulation: 5,000 possible futures are generated from the '
+                    'portfolio\'s own historical daily returns, and the spread of outcomes is shown as a fan.</div>',
+                    unsafe_allow_html=True)
+        HORIZONS = {"3 months": 63, "6 months": 126, "1 year": 252, "2 years": 504}
+        opts = list(W.columns)
+        custom_w = np.array([st.session_state[f"p_cw_{b}"] for b in BANKS], dtype=float)
+        if abs(custom_w.sum() - 100) < 0.01:
+            opts.append("Your portfolio")
+        if st.session_state.p_fc_port not in opts:
+            st.session_state.p_fc_port = "Max Sharpe"
+        c1, c2, c3 = st.columns(3)
+        c1.selectbox("Portfolio", opts, key="p_fc_port")
+        c2.select_slider("Forecast horizon", list(HORIZONS), key="p_fc_h")
+        c3.number_input("Amount invested (₹)", 10_000, 10_000_000, step=10_000, key="p_fc_amt")
+        c1, c2 = st.columns(2)
+        c1.radio("Simulation method", ["Bootstrap (historical days)", "Normal (GBM)"], key="p_fc_method", horizontal=True,
+                 help="Bootstrap re-samples real past days, keeping fat tails. GBM assumes normally distributed returns.")
+        c2.radio("Return assumption", ["Historical average", "Conservative (risk-free)"], key="p_fc_drift", horizontal=True,
+                 help="Conservative keeps the same risk but assumes only the risk-free return, "
+                      "so a strong past run is not projected forward.")
+
+        name = st.session_state.p_fc_port
+        wts = custom_w / 100 if name == "Your portfolio" else W[name].reindex(BANKS).to_numpy(dtype=float)
+        h = HORIZONS[st.session_state.p_fc_h]
+        amt = float(st.session_state.p_fc_amt)
+        method = "bootstrap" if st.session_state.p_fc_method.startswith("Bootstrap") else "normal"
+        drift = "riskfree" if st.session_state.p_fc_drift.startswith("Conservative") else "historical"
+        fc_res = c_forecast(prices, tuple(np.round(wts, 6)), h, method, drift, rf)
+
+        hist = (1 + prices.pct_change().dropna() @ wts).cumprod()
+        hist = hist.iloc[-min(len(hist), h):]
+        hist = hist / hist.iloc[-1] * amt
+        fdates = pd.bdate_range(prices.index[-1] + pd.Timedelta(days=1), periods=h)
+        b = fc_res["bands"] * amt
+        x0 = [prices.index[-1]] + list(fdates)
+        band = lambda col: [amt] + list(b[col])
+
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(x=hist.index, y=hist, name="Past (rebased to today)",
+                                 line=dict(color="#64748b", width=2)))
+        fig.add_trace(go.Scatter(x=x0, y=band("p95"), line=dict(width=0), showlegend=False, hoverinfo="skip"))
+        fig.add_trace(go.Scatter(x=x0, y=band("p5"), fill="tonexty", fillcolor="rgba(40,87,128,0.13)",
+                                 line=dict(width=0), name="90% range (5th–95th)"))
+        fig.add_trace(go.Scatter(x=x0, y=band("p75"), line=dict(width=0), showlegend=False, hoverinfo="skip"))
+        fig.add_trace(go.Scatter(x=x0, y=band("p25"), fill="tonexty", fillcolor="rgba(40,87,128,0.28)",
+                                 line=dict(width=0), name="50% range (25th–75th)"))
+        fig.add_trace(go.Scatter(x=x0, y=band("p50"), name="Median path", line=dict(color="#285780", width=3)))
+        fig.add_hline(y=amt, line_dash="dot", line_color="#94a3b8")
+        fig.add_vline(x=prices.index[-1], line_dash="dot", line_color="#94a3b8")
+        fig.update_layout(title=f"{name}: {inr(amt)} over the next {st.session_state.p_fc_h}",
+                          yaxis_title="Portfolio value (₹)", hovermode="x unified",
+                          legend=dict(orientation="h", y=-0.15))
+        chart(fig, 500)
+
+        med, p5, p95, mean = (fc_res[k] * amt for k in ("median", "p5", "p95", "mean"))
+        pl = fc_res["prob_loss"]
+        cards = [
+            ("Median outcome", inr(med), f"{med / amt - 1:+.1%}", "pos" if med >= amt else "neg", True),
+            ("Bad case (5%)", inr(p5), f"{p5 / amt - 1:+.1%} · 1 in 20 chance of worse", "neg" if p5 < amt else "pos", False),
+            ("Good case (95%)", inr(p95), f"{p95 / amt - 1:+.1%} · 1 in 20 chance of better", "pos", False),
+            ("Chance of a loss", f"{pl:.0%}", f"value below {inr(amt)} at the end", "neg" if pl > 0.5 else "navy", False),
+        ]
+        st.markdown('<div class="fc-grid">' + "".join(
+            f'<div class="fc-card{" hl" if hl else ""}"><div class="fc-lbl">{l}</div>'
+            f'<div class="fc-val {cls}">{val}</div><div class="fc-sub">{sub}</div></div>'
+            for l, val, sub, cls, hl in cards) + "</div>", unsafe_allow_html=True)
+
+        c1, c2 = st.columns([3, 2])
+        with c1:
+            hf = go.Figure(go.Histogram(x=fc_res["terminal"] * amt, nbinsx=60, marker_color="#36877f", opacity=0.85,
+                                        name="Simulated end values"))
+            hf.add_vline(x=amt, line_dash="dot", line_color="#64748b", annotation_text="Invested")
+            hf.add_vline(x=p5, line_dash="dash", line_color="#c2413b", annotation_text="5% VaR")
+            hf.update_layout(title="Distribution of ending values", xaxis_title="₹", yaxis_title="Number of paths",
+                             showlegend=False)
+            chart(hf, 360)
+        with c2:
+            rows = ""
+            for pn in W.columns:
+                r_ = c_forecast(prices, tuple(np.round(W[pn].reindex(BANKS).to_numpy(dtype=float), 6)),
+                                h, method, drift, rf)
+                rows += (f"<tr><th>{pn}</th><td>{inr(r_['median'] * amt)}</td><td>{inr(r_['p5'] * amt)}</td>"
+                         f"<td>{r_['prob_loss']:.0%}</td></tr>")
+            st.markdown('<div class="input-heading" style="font-size:1.1rem">All portfolios, same settings</div>'
+                        '<div class="matrix-wrap"><table class="matrix"><thead><tr><th></th><th>Median</th>'
+                        f'<th>Bad case</th><th>P(loss)</th></tr></thead><tbody>{rows}</tbody></table></div>',
+                        unsafe_allow_html=True)
+
+        var_amt = amt - p5
+        insight("What the forecast says", [
+            f"Investing <b>{inr(amt)}</b> in the <b>{name}</b> portfolio, the typical (median) outcome after "
+            f"{st.session_state.p_fc_h} is <b>{inr(med)}</b>.",
+            f"In a bad year (worst 5% of simulations) it could fall to <b>{inr(p5)}</b> — a 95% Value-at-Risk of "
+            f"<b>{inr(max(var_amt, 0))}</b>." if var_amt > 0 else
+            f"Even the worst 5% of simulations end above the amount invested ({inr(p5)}).",
+            f"There is a <b>{pl:.0%}</b> chance of ending below the amount invested.",
+            f"Built on {'re-sampled real trading days' if method == 'bootstrap' else 'a normal (GBM) model'} with "
+            + ("the historical average return of " + f"{fc_res['hist_ann_return']:.1%} a year"
+               if drift == "historical" else f"a conservative {rf:.1%} risk-free return")
+            + f" and volatility of {fc_res['hist_ann_vol']:.1%}.",
+        ], "The dark band holds the middle 50% of simulated outcomes, the light band 90%. The past is not a "
+           "guarantee: PSU bank stocks react sharply to RBI policy, government decisions and asset-quality news, "
+           "so treat this as a range of possibilities, not a prediction. Switch to the Conservative assumption to "
+           "avoid projecting a strong past rally forward.")
 
     elif v == "inputs":
         c1, c2 = st.columns([1, 2], gap="large")

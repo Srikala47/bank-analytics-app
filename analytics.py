@@ -390,3 +390,48 @@ def strategy_scoreboard(prices: pd.DataFrame, cost_bps: float, rf: float,
                 bh_done = True
             rows.append({"Bank": bank, "Strategy": strat, **m["Strategy"].to_dict()})
     return pd.DataFrame(rows)
+
+
+# ----------------------------------------------------------------------------
+# 5. PORTFOLIO FORECAST (Monte Carlo)
+# ----------------------------------------------------------------------------
+def portfolio_forecast(prices: pd.DataFrame, weights, horizon: int = 252, n_sims: int = 5000,
+                       method: str = "bootstrap", drift: str = "historical", rf: float = 0.0,
+                       seed: int = 7) -> dict:
+    """Simulate future value of ₹1 in a daily-rebalanced portfolio.
+
+    method  'bootstrap': resample actual historical portfolio daily returns (keeps fat tails
+                         and the banks' co-movement, no distribution assumption)
+            'normal'   : geometric Brownian motion with the historical mean and volatility
+    drift   'historical': assume the past average return continues
+            'riskfree'  : conservative — keep the historical volatility but set the expected
+                          return equal to the risk-free rate
+    """
+    w = np.asarray(weights, dtype=float)
+    rp = prices.pct_change().dropna().to_numpy() @ w          # portfolio simple daily returns
+    lr = np.log1p(rp)
+    rng = np.random.default_rng(seed)
+    daily_rf = np.log1p(rf) / TRADING_DAYS
+
+    if method == "bootstrap":
+        if drift == "riskfree":
+            lr = lr - lr.mean() + daily_rf
+        draws = rng.choice(lr, size=(n_sims, horizon), replace=True)
+    else:
+        mu = daily_rf if drift == "riskfree" else lr.mean()
+        draws = rng.normal(mu, lr.std(), size=(n_sims, horizon))
+
+    paths = np.exp(np.cumsum(draws, axis=1))                 # growth of ₹1
+    pct = np.percentile(paths, [5, 25, 50, 75, 95], axis=0).T
+    terminal = paths[:, -1]
+    return {
+        "bands": pd.DataFrame(pct, columns=["p5", "p25", "p50", "p75", "p95"]),
+        "terminal": terminal,
+        "mean": float(terminal.mean()),
+        "median": float(np.median(terminal)),
+        "p5": float(np.percentile(terminal, 5)),
+        "p95": float(np.percentile(terminal, 95)),
+        "prob_loss": float((terminal < 1).mean()),
+        "hist_ann_return": float(np.expm1(lr.mean() * TRADING_DAYS)),
+        "hist_ann_vol": float(lr.std() * np.sqrt(TRADING_DAYS)),
+    }
