@@ -1154,11 +1154,31 @@ if BENCH_OPTS and st.session_state.p_bench not in BENCH_OPTS:
     st.session_state.p_bench = BENCH_OPTS[0]
 if st.session_state.p_beta_bank not in BANKS:
     st.session_state.p_beta_bank = BANKS[0]
-_years = sorted({d.year for d in prices_all.index})
-init("p_years", (_years[0], _years[-1]))
-if not (_years[0] <= st.session_state.p_years[0] <= st.session_state.p_years[1] <= _years[-1]):
+_years = sorted({int(d.year) for d in prices_all.index})
+
+
+def _valid_years(v) -> bool:
+    """True only for a clean (start, end) pair of years inside the data."""
+    try:
+        y0, y1 = (int(x) for x in v)
+        return _years[0] <= y0 <= y1 <= _years[-1]
+    except Exception:
+        return False
+
+
+if not _valid_years(st.session_state.get("p_years")):
     st.session_state.p_years = (_years[0], _years[-1])
-init("p_dates", (prices_all.index[0].date(), prices_all.index[-1].date()))
+else:
+    st.session_state.p_years = tuple(int(x) for x in st.session_state.p_years)
+
+_d0, _d1 = prices_all.index[0].date(), prices_all.index[-1].date()
+_pd = st.session_state.get("p_dates")
+try:
+    _ok_dates = len(_pd) == 2 and _d0 <= _pd[0] < _pd[1] <= _d1
+except Exception:
+    _ok_dates = False
+if not _ok_dates and not (isinstance(_pd, (tuple, list)) and len(_pd) == 1):
+    st.session_state.p_dates = (_d0, _d1)
 
 with sb_market:
     _sq, _ssrc = get_quotes({"NIFTY 50": INDICES["NIFTY 50"], "NIFTY BANK": INDICES["NIFTY BANK"]})
@@ -1384,7 +1404,6 @@ def page_home():
 # ===========================================================================
 def page_folder(sec: str):
     icon, title, desc = SECTIONS[sec]
-    hero(title, desc, crumb=f"Home  ›  {title}")
     items = VIEWS[sec]
     st.markdown(
         f'<div class="sec-title">Choose what to view <span class="sec-count">{len(items)} views</span></div>',
@@ -2766,7 +2785,10 @@ def page_research(v: str):
             c3.markdown(f'<div class="mv-card"><div class="mv-h">Most active (value traded)</div>{_mv_rows(act.head(5), "active")}</div>', unsafe_allow_html=True)
 
     elif v == "screener":
-        info = fetch_info_many(tuple(BANK_UNIVERSE.values()))
+        try:
+            info = fetch_info_many(tuple(BANK_UNIVERSE.values()))
+        except Exception:
+            info = {}
         rows = {BANK_UNIVERSE_SYM[s]: ratios(i) for s, i in info.items() if i}
         if not rows:
             st.warning("The screener needs fundamentals from Yahoo Finance.")
@@ -2782,8 +2804,14 @@ def page_research(v: str):
         name = st.session_state.p_fund_bank
         sym = BANK_UNIVERSE[name]
         short = sym.replace(".NS", "")
-        co = fetch_company(sym)
+        try:
+            co = fetch_company(sym)
+        except Exception:
+            co = {}
         info = co.get("info") or {}
+        if not info:
+            st.warning("Company fundamentals need Yahoo Finance, which isn't reachable right now.")
+            return
         r = ratios(info)
         st.markdown(
             f'<div class="co-head"><div><div class="co-name">{r["Name"] or name}</div>'
@@ -2800,7 +2828,11 @@ def page_research(v: str):
         items = []
         for n in st.session_state.p_news_banks:
             sym = BANK_UNIVERSE[n]
-            for it in fetch_news(sym):
+            try:
+                news_items = fetch_news(sym)
+            except Exception:
+                news_items = []
+            for it in news_items:
                 tag, sc = sentiment(it["title"] + " " + it["summary"])
                 items.append({**it, "who": sym.replace(".NS", ""), "tag": tag})
         if not items:
@@ -2849,7 +2881,6 @@ if sec == "home" or sec not in SECTIONS:
 elif view is None:
     page_folder(sec)
 else:
-    view_header(sec, view)
     {
         "market": page_market,
         "research": page_research,
