@@ -163,7 +163,7 @@ h1, h2, h3, h4 {
   background: transparent !important;
 }
 .block-container {
-  padding-top: 1.25rem;
+  padding-top: 4.5rem !important;  /* clears Streamlit's 60px toolbar, which would otherwise catch clicks */
   padding-bottom: 3rem;
   max-width: 1320px;
 }
@@ -947,16 +947,13 @@ def nav(section: str, view: str | None = None):
     if there != here:
         page_turn("fwd" if there > here else "back")
     st.session_state.section, st.session_state.view = section, view
-    if section in SECTIONS and section not in st.session_state.open_folders:
-        st.session_state.open_folders = st.session_state.open_folders + [section]
+    st.session_state.open_folders = [section] if section in SECTIONS else []  # one folder open at a time
 
 
 def toggle_folder(section: str):
-    """Sidebar folder click: open (and go to its page) if closed, close if open."""
-    opened = list(st.session_state.open_folders)
-    if section in opened:
-        opened.remove(section)
-        st.session_state.open_folders = opened
+    """Sidebar folder click: open it (closing any other) and go to its page, or close it if it's open."""
+    if section in st.session_state.open_folders:
+        st.session_state.open_folders = []
     else:
         nav(section)
 
