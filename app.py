@@ -614,6 +614,7 @@ section.main .stButton button,
   .insight li { break-inside: avoid; }
 }
 section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] { height: 2.5rem !important; min-height: 0 !important; padding: 0.4rem 0.6rem 0 !important; margin: 0 !important; }
+section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"]:not(:has(> p)) { margin-bottom: 0 !important; }
 section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding-top: 0 !important; }
 section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: 0.3rem !important; }
 section[data-testid="stSidebar"] .stButton button > div,
@@ -627,6 +628,91 @@ section[data-testid="stSidebar"] .sb-label { margin: 12px 0 2px 6px; }
 .note h3 { font-size: 1.1rem !important; margin: 0 0 6px !important; padding: 0 !important; color: #0b192c !important; }
 .note-row { padding: 13px 0; border-top: 1px solid #e2e8f0; font-size: 0.9rem; color: #475569; line-height: 1.45; } .note-row:first-of-type { border-top: 0; }
 .note-row b { display: block; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.22rem; color: #0b192c; }
+
+/* ---------- Bento grid: every page is one 12-column grid ---------- */
+[class*="st-key-pg_"] { display: grid !important; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 18px !important; align-items: stretch; }
+[class*="st-key-pg_"] > div { grid-column: 1 / -1; min-width: 0; width: 100% !important; }
+[class*="st-key-pg_"] [data-testid="stMarkdownContainer"]:not(:has(> p)) { margin-bottom: 0 !important; }
+@media (min-width: 1100px) {
+[class*="st-key-pg_"] > div:has(.st-key-bt_hero), [class*="st-key-pg_"] > .st-key-bt_hero { grid-column: span 4; grid-row: span 2; }
+[class*="st-key-pg_"] > div:has(.st-key-bt_live), [class*="st-key-pg_"] > .st-key-bt_live { grid-column: span 8;  }
+[class*="st-key-pg_"] > div:has(.st-key-bt_banks), [class*="st-key-pg_"] > .st-key-bt_banks { grid-column: span 8;  }
+[class*="st-key-pg_"] > div:has(.st-key-bt_chart), [class*="st-key-pg_"] > .st-key-bt_chart { grid-column: span 8; grid-row: span 2; }
+[class*="st-key-pg_"] > div:has(.st-key-bt_mix), [class*="st-key-pg_"] > .st-key-bt_mix { grid-column: span 4;  }
+[class*="st-key-pg_"] > div:has(.st-key-bt_notes), [class*="st-key-pg_"] > .st-key-bt_notes { grid-column: span 4;  }
+[class*="st-key-pg_"] > div:has(.st-key-tile_portfolio), [class*="st-key-pg_"] > .st-key-tile_portfolio { grid-column: span 5;  }
+[class*="st-key-pg_"] > div:has(.st-key-tile_ardl), [class*="st-key-pg_"] > .st-key-tile_ardl { grid-column: span 3;  }
+[class*="st-key-pg_"] > div:has(.st-key-tile_algo), [class*="st-key-pg_"] > .st-key-tile_algo { grid-column: span 4;  }
+[class*="st-key-pg_"] > div:has(.st-key-tile_market), [class*="st-key-pg_"] > .st-key-tile_market { grid-column: span 3;  }
+[class*="st-key-pg_"] > div:has(.st-key-tile_research), [class*="st-key-pg_"] > .st-key-tile_research { grid-column: span 3;  }
+[class*="st-key-pg_"] > div:has(.st-key-tile_data), [class*="st-key-pg_"] > .st-key-tile_data { grid-column: span 3;  }
+[class*="st-key-pg_"] > div:has(.st-key-tile_compare), [class*="st-key-pg_"] > .st-key-tile_compare { grid-column: span 3;  }
+[class*="st-key-pg_"] > div:has([class*="st-key-sub_s3_"]), [class*="st-key-pg_"] > [class*="st-key-sub_s3_"] { grid-column: span 3; }
+[class*="st-key-pg_"] > div:has([class*="st-key-sub_s4_"]), [class*="st-key-pg_"] > [class*="st-key-sub_s4_"] { grid-column: span 4; }
+[class*="st-key-pg_"] > div:has([class*="st-key-sub_s5_"]), [class*="st-key-pg_"] > [class*="st-key-sub_s5_"] { grid-column: span 5; }
+[class*="st-key-pg_"] > div:has([class*="st-key-sub_s6_"]), [class*="st-key-pg_"] > [class*="st-key-sub_s6_"] { grid-column: span 6; }
+[class*="st-key-pg_"] > div:has([class*="st-key-sub_s7_"]), [class*="st-key-pg_"] > [class*="st-key-sub_s7_"] { grid-column: span 7; }
+/* a chart followed by its explanation becomes a wide tile with a narrow one beside it */
+[class*="st-key-pg_"] > div:has([data-testid="stPlotlyChart"]):not(:has([data-testid="stHorizontalBlock"])):has(+ div .insight),
+[class*="st-key-pg_"] > div:has([data-testid="stPlotlyChart"]):not(:has([data-testid="stHorizontalBlock"])):has(+ div .guide) { grid-column: span 8; }
+[class*="st-key-pg_"] > div:has([data-testid="stPlotlyChart"]):not(:has([data-testid="stHorizontalBlock"])) + div:has(.insight),
+[class*="st-key-pg_"] > div:has([data-testid="stPlotlyChart"]):not(:has([data-testid="stHorizontalBlock"])) + div:has(.guide) { grid-column: span 4; }
+[class*="st-key-pg_"] > div:has(.chk):has(+ div .insight) { grid-column: span 7; }
+[class*="st-key-pg_"] > div:has(.chk) + div:has(.insight) { grid-column: span 5; }
+[class*="st-key-pg_"] > div:has([data-testid="stPlotlyChart"]) + div .insight ul, [class*="st-key-pg_"] > div:has(.chk) + div .insight ul { columns: 1 !important; }
+[class*="st-key-pg_"] > div:has([data-testid="stPlotlyChart"]) + div .guide-row { flex-direction: column; gap: 1px; }
+[class*="st-key-pg_"] > div:has([data-testid="stPlotlyChart"]) + div .guide-key { flex: none; }
+/* side tiles are as tall as the tile they sit beside */
+[class*="st-key-pg_"] > div:has(.insight), [class*="st-key-pg_"] > div:has(.guide), [class*="st-key-pg_"] > div:has(.insight) > *, [class*="st-key-pg_"] > div:has(.guide) > *,
+[class*="st-key-pg_"] > div > [data-testid="stMarkdown"]:has(.insight, .guide) > [data-testid="stMarkdownContainer"] { height: 100%; }
+}
+@media (min-width: 700px) and (max-width: 1099px) {
+[class*="st-key-pg_"] > div:has([class*="st-key-tile_"]), [class*="st-key-pg_"] > [class*="st-key-tile_"],
+[class*="st-key-pg_"] > div:has([class*="st-key-sub_"]), [class*="st-key-pg_"] > [class*="st-key-sub_"] { grid-column: span 6; }
+}
+.insight, .guide { height: 100%; box-sizing: border-box; margin: 0; border-radius: 22px; }
+.home-head, .hero, .sec-title, .sec-note, .kpis, .gr-grid, .picks, .mood, .ladder, .yr-wrap, .breadth, .range52, .ckey, .byo { margin-top: 0 !important; margin-bottom: 0 !important; }
+[data-testid="stPlotlyChart"], [data-testid="stDataFrame"], .tick, .mv-card, .fc-card, .co-head, .range52, .gr-card, .pick, .yr-wrap, .ladder, .ckey, .matrix-wrap { border-radius: 22px !important; }
+
+[class*="st-key-bt_"] { height: 100%; box-sizing: border-box; }
+.st-key-bt_hero { background: #0b5f63; border-radius: 26px; padding: 34px 32px 30px; justify-content: space-between; gap: 20px !important; }
+.bh-top { color: #cfe8e8; font-size: 0.92rem; }
+.bh h1 { color: #ffffff !important; font-size: 2.5rem !important; line-height: 1.08 !important; font-weight: 800 !important; margin: 14px 0 14px !important; padding: 0 !important; }
+.bh p { color: #dcefef; font-size: 1.02rem; line-height: 1.55; margin: 0; }
+.bh-fig { border-top: 1px solid rgba(255, 255, 255, 0.28); padding-top: 18px; margin-top: 26px; color: #dcefef; font-size: 0.98rem; line-height: 1.5; }
+.bh-fig b { display: block; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 3.4rem; line-height: 1.05; letter-spacing: -0.03em; color: #ffffff; margin-bottom: 6px; }
+[data-testid="stMain"] .st-key-bt_hero .stButton button { background: #ffffff !important; border: 0 !important; min-height: 50px; }
+[data-testid="stMain"] .st-key-bt_hero .stButton button p { color: #0b4a4d !important; font-weight: 700 !important; }
+.st-key-bt_live .mk-command { margin: 0; border-radius: 26px; padding: 22px 24px 18px; }
+.st-key-bt_live .mk-grid-bar { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 16px 0; margin-top: 14px; }
+.bk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 18px; height: 100%; }
+.bk-grid .tick { display: flex; flex-direction: column; } .bk-grid .tick svg { flex: 1 1 60px; min-height: 52px; }
+.st-key-bt_banks > div, .st-key-bt_banks > div > div, .st-key-bt_banks [data-testid="stMarkdownContainer"],
+.st-key-bt_notes > div, .st-key-bt_notes > div > div, .st-key-bt_notes [data-testid="stMarkdownContainer"] { height: 100%; }
+.st-key-bt_chart { background: #ffffff; border: 1px solid #cbd7e2; border-radius: 26px; overflow: hidden; justify-content: center; }
+.st-key-bt_chart [data-testid="stPlotlyChart"] { border: 0; border-radius: 0 !important; }
+.st-key-bt_mix { background: #0b192c; border-radius: 26px; padding: 26px 26px 22px; justify-content: space-between; }
+.mix { color: #c6d5e1; font-size: 0.95rem; line-height: 1.5; } .mix h3 { color: #ffffff !important; font-size: 1.15rem !important; margin: 0 0 4px !important; padding: 0 !important; }
+.mix-bar { display: flex; gap: 3px; height: 40px; margin: 18px 0 12px; } .mix-bar div { border-radius: 8px; min-width: 6px; }
+.mix-key { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 20px; } .mix-key div { display: flex; align-items: center; } .mix-key b { margin-left: auto; color: #ffffff; }
+[data-testid="stMain"] .st-key-bt_mix .stButton button { background: transparent !important; border: 1.5px solid #5b7690 !important; }
+[data-testid="stMain"] .st-key-bt_mix .stButton button p, [data-testid="stMain"] .st-key-bt_mix .stButton button [data-testid="stIconMaterial"] { color: #ffffff !important; }
+[data-testid="stMain"] .st-key-bt_mix .stButton button:hover { background: #1d3854 !important; }
+.note { border-radius: 26px; }
+[class*="st-key-tile_"] { box-sizing: border-box; height: 100%; min-height: 0 !important; border-radius: 26px !important; padding: 24px 24px 22px !important; justify-content: space-between; }
+.t-top { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; } .t-top .tile-title { margin: 0; font-size: 1.25rem; }
+.tile-desc { min-height: 0; }
+
+/* folder pages */
+[class*="st-key-sub_"] { box-sizing: border-box; height: 100%; min-height: 230px; border-radius: 26px; justify-content: space-between; padding: 26px 26px 24px 30px; }
+[class*="st-key-sub_"] .sub-desc { min-height: 0; margin-bottom: 6px; }
+[class*="st-key-sub_s3_"] .sub-wm { display: none; }
+.sub-wm { position: absolute; right: -14px; top: 34px; color: #0b7a7a; opacity: 0.09; pointer-events: none; transition: transform 0.25s ease; }
+[class*="st-key-sub_"]:hover .sub-wm { transform: scale(1.08) rotate(-4deg); }
+[class*="st-key-sub_"][class*="_lead_"] { background: #0b192c; border-color: #0b192c; }
+[class*="_lead_"] .sub-title { color: #ffffff; font-size: 1.9rem; } [class*="_lead_"] .sub-desc { color: #c6d5e1; font-size: 1.02rem; }
+[class*="_lead_"] .sub-tag { color: #a9bccb; } [class*="_lead_"] .sub-wm { color: #5eead4; opacity: 0.22; }
+@media (prefers-reduced-motion: reduce) { .sub-wm { transform: none !important; } }
 
 /* ---------- Breadcrumbs ---------- */
 [data-testid="stMain"] .st-key-crumbs { flex-direction: row !important; flex-wrap: wrap; align-items: center; gap: 0 !important; margin-left: -8px; }
@@ -1751,45 +1837,10 @@ def sparkline(s: pd.Series, up: bool, w: int = 240, h: int = 52, color: str | No
 
 def page_home():
     stats = c_stats(prices, rf)
-    st.markdown(
-        f"""<div class="home-head"><div><h1>PSU Bank Analytics</h1>
-    <p>Portfolio optimisation · ARDL econometric modelling · Algorithmic trading</p></div>
-    <span class="home-pill">{period_label} · {prices.index.min():%d %b %Y} → {prices.index.max():%d %b %Y}</span></div>""",
-        unsafe_allow_html=True,
-    )
-
-    st.fragment(live_market_bar, run_every=LIVE_EVERY if market_status()[0] else 300)()
     bq, bq_src = get_quotes({b: ticker_of(b) for b in BANKS})
-    # The price history is refreshed every 6 hours, so the cards take their latest price from the live quotes
+    # The price history is refreshed every 6 hours, so this page takes its latest prices from the live quotes
     fresh = bq_src == "live" and source == "Live – Yahoo Finance"
     now_px = {b: float(bq.loc[b, "last"]) if fresh and b in bq.index else float(prices[b].iloc[-1]) for b in BANKS}
-
-    st.markdown(
-        sec_title(f"Your {len(BANKS)} banks", "bank", f'<span class="sec-count">{period_label} return</span>'),
-        unsafe_allow_html=True,
-    )
-    cols = card_columns(len(BANKS))
-    for col, b in zip(cols, BANKS):
-        r = now_px[b] / float(prices[b].iloc[0]) - 1
-        up = r >= 0
-        col.markdown(
-            f'<div class="tick" style="--c:{color_map[b]}"><div class="tick-top"><div class="tick-sym">{b}</div>'
-            f'<span class="tick-pill {"up" if up else "down"}">{"▲" if up else "▼"} {r:+.1%}</span></div><div class="tick-name">{BANK_NAMES.get(b, "")}</div>'
-            f'<div class="tick-px">₹{now_px[b]:,.2f}</div>'
-            + (
-                f'<div class="mk-chg {"pos" if bq.loc[b, "pct"] >= 0 else "neg"}">Today {"▲" if bq.loc[b, "pct"] >= 0 else "▼"} '
-                f'{bq.loc[b, "pct"]:+.2%}</div>'
-                if b in bq.index
-                else ""
-            )
-            + f'{sparkline(prices[b], up, color=color_map[b])}'
-            f'<div class="tick-meta"><span>Volatility <b>{stats.loc[b, "Ann. volatility"]:.0%}</b></span>'
-            f'<span>Max DD <b>{stats.loc[b, "Max drawdown"]:.0%}</b></span></div></div>',
-            unsafe_allow_html=True,
-        )
-
-    st.write("")
-    left, right = st.columns([2.3, 1], gap="medium")
     live_px = prices.copy()
     if fresh:
         live_px.loc[pd.Timestamp(bq["date"].max()).normalize(), BANKS] = [now_px[b] for b in BANKS]
@@ -1797,97 +1848,122 @@ def page_home():
     if "NIFTY 50" in BENCH_OPTS:
         n50 = bench["NIFTY 50"].reindex(line.index).ffill().bfill()
         line["NIFTY 50"] = n50 / n50.iloc[0] * 100
-    with left:
+    ends = line.ffill().iloc[-1]
+    span = "1 year" if years == 1 else f"{years} years"
+    lead, tail = ends[BANKS].idxmax(), ends[BANKS].idxmin()
+
+    with st.container(key="bt_hero"):
+        st.markdown(
+            f'<div class="bh"><div class="bh-top">{prices.index.min():%d %b %Y} to {line.index.max():%d %b %Y}</div>'
+            f"<h1>PSU Bank Analytics</h1><p>See how {len(BANKS)} Indian banks performed, how they affect each other, "
+            f"and the best way to split your money between them.</p>"
+            f'<div class="bh-fig"><b>₹{ends[lead]:,.0f}</b>is what ₹100 in {SYM_TO_NAME.get(lead, lead)} became over {span}. '
+            f"No other bank here did better.</div></div>",
+            unsafe_allow_html=True,
+        )
+        st.button("Explore the data", key="home_start", icon=":material/arrow_forward:", on_click=nav, args=("data", "prices"), width="stretch")
+
+    with st.container(key="bt_live"):
+        st.fragment(live_market_bar, run_every=LIVE_EVERY if market_status()[0] else 300)()
+
+    cards = ""
+    for b in BANKS:
+        gain = ends[b] / 100 - 1
+        up = gain >= 0
+        day = float(bq.loc[b, "pct"]) if b in bq.index else np.nan
+        cards += (
+            f'<div class="tick" style="--c:{color_map[b]}"><div class="tick-top"><div class="tick-sym">{b}</div>'
+            f'<span class="tick-pill {"up" if up else "down"}" title="Return over {span}">{"▲" if up else "▼"} {gain:+.1%}</span></div>'
+            f'<div class="tick-name">{BANK_NAMES.get(b, "")}</div><div class="tick-px">₹{now_px[b]:,.2f}</div>'
+            + (f'<div class="mk-chg {"pos" if day >= 0 else "neg"}">Today {"▲" if day >= 0 else "▼"} {day:+.2%}</div>' if np.isfinite(day) else "")
+            + sparkline(live_px[b], up, color=color_map[b])
+            + f'<div class="tick-meta"><span>Volatility <b>{stats.loc[b, "Ann. volatility"]:.0%}</b></span>'
+            f'<span>Max DD <b>{stats.loc[b, "Max drawdown"]:.0%}</b></span></div></div>'
+        )
+    with st.container(key="bt_banks"):
+        st.markdown(f'<div class="bk-grid">{cards}</div>', unsafe_allow_html=True)
+
+    with st.container(key="bt_chart"):
         fig = go.Figure()
         for b in line.columns:
             fig.add_trace(go.Scatter(x=line.index, y=line[b], name=b, mode="lines",
                                      line=dict(color=color_map.get(b, INK), width=2.4, dash=None if b in color_map else "dash")))
-        fig.update_layout(title=f"What ₹100 became over {'1 year' if years == 1 else f'{years} years'}", hovermode="x unified", yaxis_tickprefix="₹")
-        chart(fig, 430)
-    ends = line.ffill().iloc[-1]
-    lead, last_, wild = ends[BANKS].idxmax(), ends[BANKS].idxmin(), stats["Ann. volatility"].idxmax()
-    notes = [(lead, f"did best: ₹100 became ₹{ends[lead]:,.0f}."), (last_, f"did worst: ₹100 became ₹{ends[last_]:,.0f}."),
+        fig.update_layout(title=f"What ₹100 became over {span}", hovermode="x unified", yaxis_tickprefix="₹")
+        chart(fig, 560)
+
+    po = c_portfolio(prices, rf, 1.0, 2000)
+    ms, mix = po["perf"].loc["Max Sharpe"], po["weights"]["Max Sharpe"].clip(lower=0).sort_values(ascending=False)
+    held = mix[mix >= 0.005]
+    note_ = (f"This split gave the most return for its risk over {span}: Sharpe {ms['Sharpe']:.2f}." if ms["Sharpe"] > 0
+             else f"No split beat the {rf:.1%} risk-free rate over {span}. This one came closest.")
+    with st.container(key="bt_mix"):
+        st.markdown(
+            f'<div class="mix"><h3>Best split for the risk</h3>{note_}<div class="mix-bar">'
+            + "".join(f'<div style="flex:{x:.4f};background:{color_map[b]}" title="{b} {x:.0%}"></div>' for b, x in held.items())
+            + '</div><div class="mix-key">'
+            + "".join(f'<div><i class="dot" style="background:{color_map[b]}"></i>{b}<b>{x:.0%}</b></div>' for b, x in held.items())
+            + "</div></div>",
+            unsafe_allow_html=True,
+        )
+        st.button("Build your own split", key="home_mix", icon=":material/arrow_forward:", on_click=nav, args=("portfolio", "weights"), width="stretch")
+
+    wild = stats["Ann. volatility"].idxmax()
+    notes = [(tail, f"did worst: ₹100 became ₹{ends[tail]:,.0f}."),
              (wild, f"had the biggest swings, with {stats.loc[wild, 'Ann. volatility']:.0%} yearly volatility.")]
     if "NIFTY 50" in ends:
         won = int((ends[BANKS] > ends["NIFTY 50"]).sum())
         notes.append((f"{won} of {len(BANKS)}", f"banks beat NIFTY 50, where ₹100 became ₹{ends['NIFTY 50']:,.0f}."))
-    right.markdown('<div class="note"><h3>Worth noticing</h3>'
-                   + "".join(f'<div class="note-row"><b>{a}</b>{t}</div>' for a, t in notes) + "</div>", unsafe_allow_html=True)
+    with st.container(key="bt_notes"):
+        st.markdown('<div class="note"><h3>Worth noticing</h3>'
+                    + "".join(f'<div class="note-row"><b>{a}</b>{t}</div>' for a, t in notes) + "</div>", unsafe_allow_html=True)
 
-    st.write("")
-    st.markdown(sec_title("Explore the analysis", "grid"), unsafe_allow_html=True)
-    po = c_portfolio(prices, rf, 1.0, 2000)
-    ms = po["perf"].loc["Max Sharpe"]
-    top_w = po["weights"]["Max Sharpe"].idxmax()
     corr = an.daily_returns(prices).corr().values[np.triu_indices(len(BANKS), 1)].mean()
     tiles = [
-        (
-            "portfolio",
-            "Portfolio Optimisation",
-            "Optimal allocations, the efficient frontier and risk–return trade-offs.",
-            f"Max Sharpe {ms['Sharpe']:.2f} · top: {top_w}",
-        ),
-        (
-            "ardl",
-            "ARDL Model",
-            "Lag effects between the banks, model fit and diagnostic tests.",
-            f"Avg. correlation {corr:.2f}",
-        ),
-        (
-            "algo",
-            "Algorithmic Trading",
-            "Trading signals, strategy backtests and performance vs buy-and-hold.",
-            f"{len(an.STRATEGY_DEFAULTS)} strategies × {len(BANKS)} banks",
-        ),
+        ("portfolio", "The best mix of banks, the efficient frontier and a forecast of what it could be worth.", f"{len(VIEWS['portfolio'])} views"),
+        ("ardl", "Does one bank's move affect the others?", f"Average correlation {corr:.2f}"),
+        ("algo", "Four trading rules tested against simply holding the shares.", f"{len(an.STRATEGY_DEFAULTS)} strategies on {len(BANKS)} banks"),
+        ("market", "Live prices, NIFTY comparison and candlestick charts.", None),
+        ("research", "Movers, screener, company figures, news and alerts.", None),
+        ("data", "Prices, risk, correlation and downloads.", None),
+        ("compare", "Check whether the answers change with the period.", None),
     ]
-    cols = st.columns(3, gap="medium")
-    for col, (sec, title, desc, stat) in zip(cols, tiles):
-        with col:
-            with st.container(key=f"tile_{sec}"):
-                st.markdown(
-                    TILE_ART.get(sec, "") + f'<div class="tile-title">{title}</div><div class="tile-desc">{desc}</div>'
-                    f'<span class="tile-stat">{stat}</span>',
-                    unsafe_allow_html=True,
-                )
-                st.button("Explore", key=f"home_{sec}", icon=":material/arrow_forward:", on_click=nav, args=(sec,), width="stretch")
-
-    st.write("")
-    st.markdown('<div style="height:10px"></div>' + sec_title("Quick navigation", "compare"), unsafe_allow_html=True)
-    q1, q2, q3, q4 = st.columns(4, gap="medium")
-    with q1.container(key="quick_data"):
-        st.button("Data & EDA", key="home_data", icon=":material/table_chart:", on_click=nav, args=("data",), width="stretch")
-    with q2.container(key="quick_compare"):
-        st.button("1Y vs 5Y comparison", key="home_compare", icon=":material/compare_arrows:", on_click=nav, args=("compare",), width="stretch")
-    with q3.container(key="quick_market"):
-        st.button("Market & NIFTY", key="home_market", icon=":material/candlestick_chart:", on_click=nav, args=("market",), width="stretch")
-    with q4.container(key="quick_research"):
-        st.button("Research & alerts", key="home_research", icon=":material/travel_explore:", on_click=nav, args=("research",), width="stretch")
+    for sec_, desc, stat in tiles:
+        with st.container(key=f"tile_{sec_}"):
+            st.markdown(
+                TILE_ART.get(sec_, "")
+                + f'<div class="t-top"><span class="sub-ic">{ico(SECTION_ICONS[sec_], 22)}</span><div class="tile-title">{SECTIONS[sec_][1]}</div></div>'
+                + f'<div class="tile-desc">{desc}</div>' + (f'<span class="tile-stat">{stat}</span>' if stat else ""),
+                unsafe_allow_html=True,
+            )
+            st.button("Open", key=f"home_{sec_}", icon=":material/arrow_forward:", on_click=nav, args=(sec_,), width="stretch")
 
 
 # ===========================================================================
 # FOLDER LANDING PAGE
 # ===========================================================================
+# How wide each tile is (out of 12) for a folder with this many views. Each row adds up to 12.
+BENTO = {4: (7, 5, 5, 7), 5: (7, 5, 4, 4, 4), 6: (5, 4, 3, 3, 4, 5), 7: (6, 3, 3, 3, 3, 3, 3)}
+
+
 def page_folder(sec: str):
-    icon, title, desc = SECTIONS[sec]
+    _, title, desc = SECTIONS[sec]
     items = VIEWS[sec]
     breadcrumbs(sec)
     st.markdown(
-        sec_title(f"{title}", SECTION_ICONS.get(sec, "grid"), f'<span class="sec-count">{len(items)} views</span>') + f'<div class="sec-note">{desc}</div>',
+        sec_title(title, SECTION_ICONS.get(sec, "grid"), f'<span class="sec-count">{len(items)} views</span>') + f'<div class="sec-note">{desc}</div>',
         unsafe_allow_html=True,
     )
-    for row in range(0, len(items), 3):
-        cols = st.columns(3, gap="medium")
-        for j, (col, (k, l, d)) in enumerate(zip(cols, items[row : row + 3])):
-            with col:
-                with st.container(key=f"sub_{sec}_{k}"):
-                    st.markdown(
-                        f'<div class="sub-top"><span class="sub-ic">{ico(VIEW_ICONS.get(sec, {}).get(k, "grid"), 22)}</span>'
-                        f'<span class="sub-tag">{row + j + 1:02d} · {title}</span></div>'
-                        f'<div class="sub-title">{l}</div><div class="sub-desc">{d}</div>',
-                        unsafe_allow_html=True,
-                    )
-                    st.button("Open", key=f"card_{sec}_{k}", icon=":material/arrow_forward:", on_click=nav, args=(sec, k), width="stretch")
-        st.markdown('<div style="height:22px"></div>', unsafe_allow_html=True)
+    widths = BENTO.get(len(items), (4,) * len(items))
+    for n_, ((k, l, d), w) in enumerate(zip(items, widths)):
+        with st.container(key=f"sub_s{w}_{'lead_' if n_ == 0 else ''}{sec}_{k}"):
+            ic = VIEW_ICONS.get(sec, {}).get(k, "grid")
+            st.markdown(
+                f'<div class="sub-wm">{ico(ic, 190 if w >= 5 else 130, sw=1.2)}</div>'
+                f'<div class="sub-top"><span class="sub-ic">{ico(ic, 22)}</span></div>'
+                f'<div class="sub-title">{l}</div><div class="sub-desc">{d}</div>',
+                unsafe_allow_html=True,
+            )
+            st.button("Open", key=f"card_{sec}_{k}", icon=":material/arrow_forward:", on_click=nav, args=(sec, k), width="stretch")
 
 
 # ===========================================================================
