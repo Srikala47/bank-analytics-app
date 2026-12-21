@@ -3827,7 +3827,7 @@ def page_algo(v: str):
         grid = c_grid(price, cost, rf, years)
         cells = grid.astype(float).stack().dropna()
         if len(cells):
-            HEAT = ("#C2413B", "#F2BE42", "#0B7F73")  # weakest, middle, strongest third
+            HEAT = ("#CDEBE8", "#58B5B0", "#07484E")  # weakest, middle, strongest third
             lo_, hi_ = cells.quantile([1 / 3, 2 / 3])
             val = grid.to_numpy(dtype=float)
             band_ = np.where(np.isnan(val), np.nan, (val > lo_).astype(float) + (val > hi_))
@@ -3854,7 +3854,7 @@ def page_algo(v: str):
                     f"Across all pairs the Sharpe ran from {cells.min():.2f} to {cells.max():.2f}, "
                     f"and <b>{(cells > 0).mean():.0%}</b> of pairs were above zero.",
                 ],
-                "Look for a large block of green. One green cell surrounded by red is probably a fluke.",
+                "Look for a large dark block. One dark cell surrounded by light ones is probably a fluke.",
             )
             pos_b, _ = an.generate_signals(price, "SMA Crossover", {"short": int(bs), "long": int(bl)})
             bt_b = an.backtest(price, pos_b, cost, rf)
@@ -3869,17 +3869,17 @@ def page_algo(v: str):
                 [
                     ("How many tests", f"{grid.shape[0]} short × {grid.shape[1]} long = {grid.size} pairs, less {grid.size - len(cells)} skipped = <b>{len(cells)} full backtests</b>"),
                     sharpe_work(bt_b["equity"], float(cells.max()), f"Best cell, {bs} and {bl} days"),
-                    ("How the colours are set", f"sort all {len(cells)} Sharpe ratios and cut the list into three equal groups, at <b>{lo_:.2f}</b> and <b>{hi_:.2f}</b>"),
+                    ("How the shades are set", f"sort all {len(cells)} Sharpe ratios and cut the list into three equal groups, at <b>{lo_:.2f}</b> and <b>{hi_:.2f}</b>"),
                 ],
                 [
-                    (key_box(HEAT[2]), "Green", f"strongest third of pairs, Sharpe {rng[2]}."),
-                    (key_box(HEAT[1]), "Yellow", f"middle third, Sharpe {rng[1]}."),
-                    (key_box(HEAT[0]), "Red", f"weakest third, Sharpe {rng[0]}."),
+                    (key_box(HEAT[2]), "Dark teal", f"strongest third of pairs, Sharpe {rng[2]}."),
+                    (key_box(HEAT[1]), "Medium teal", f"middle third, Sharpe {rng[1]}."),
+                    (key_box(HEAT[0]), "Light teal", f"weakest third, Sharpe {rng[0]}."),
                 ],
-                ("<b>Take care:</b> the colours rank the pairs against each other. In this window some green cells are still below zero, so even those pairs did worse than a risk-free deposit."
+                ("<b>Take care:</b> the shades rank the pairs against each other. In this window some dark cells are still below zero, so even those pairs did worse than a risk-free deposit."
                  if len(third(2)) and third(2).min() < 0 else
-                 "The colours rank the pairs against each other. Red only means weaker than the other pairs here. A pair did worse than a risk-free deposit when its number is below zero."),
-                keys_title="What the three colours mean",
+                 "The shades rank the pairs against each other. Light only means weaker than the other pairs here. A pair did worse than a risk-free deposit when its number is below zero."),
+                keys_title="What the three shades mean",
             )
 
 
