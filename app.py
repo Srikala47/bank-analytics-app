@@ -1,5 +1,5 @@
 """
-PSU Bank Stocks – Financial Analytics App
+Finlytix – PSU bank analytics
 Portfolio Optimisation · ARDL · Algorithmic Trading  (1-Year & 5-Year)
 
 Navigation works like a folder explorer: open a folder in the sidebar, then
@@ -21,7 +21,7 @@ import streamlit as st
 import analytics as an
 
 st.set_page_config(
-    page_title="PSU Bank Analytics",
+    page_title="Finlytix",
     page_icon="🏦",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -59,8 +59,8 @@ BANK_UNIVERSE = {
 DEFAULT_BANKS = ["Central Bank of India", "Indian Overseas Bank", "Canara Bank", "UCO Bank"]
 MIN_BANKS, MAX_BANKS = 2, 8  # correlation and portfolios need two; charts have eight distinct colours
 MAX_ARDL_X = 3  # each extra variable multiplies the number of lag combinations to test
-APP_TITLE = "PSU Bank Analytics"
-APP_SUBTITLE = "Financial Analytics Project · NMIMS Bengaluru"
+APP_TITLE = "Finlytix"
+APP_TAGLINE = "PSU bank analytics"
 PERIODS = {"1 Year": 1, "5 Years": 5}
 BUNDLED = Path(__file__).parent / "data" / "prices_5y.csv"
 # One colour per bank, used on every page. The order is checked for colour-blind separation.
@@ -210,9 +210,10 @@ section[data-testid="stSidebar"] * { color: #d6eaed !important; }
   
 }
 section[data-testid="stSidebar"] .sb-name {
-  font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 1.12rem;
+  font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 1.55rem;
   color: #ffffff !important; letter-spacing: -0.02em; line-height: 1.2;
 }
+section[data-testid="stSidebar"] .fx { color: #ffffff !important; }
 section[data-testid="stSidebar"] .sb-sub { font-size: 0.72rem; color: #84b0b5 !important; margin-top: 2px; }
 section[data-testid="stSidebar"] .sb-label {
   font-size: 0.66rem; font-weight: 700; color: #5eead4 !important;
@@ -794,6 +795,33 @@ section[data-testid="stSidebar"] .sb-label { margin: 12px 0 2px 6px; }
 .chk i { font-style: normal; font-weight: 800; flex: 0 0 22px; } .chk b { color: #0b192c; }
 @media (max-width: 900px) { .mood { grid-template-columns: 1fr; gap: 20px; } .ladder { columns: 1; } }
 
+/* ---------- Buttons lift, glow and nudge their arrow on hover ---------- */
+[data-testid="stMain"] .stButton button:not(.st-key-crumbs button), [data-testid="stMain"] .stDownloadButton button { transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease !important; }
+[data-testid="stMain"] .stButton button:not(.st-key-crumbs button):hover, [data-testid="stMain"] .stDownloadButton button:hover { transform: translateY(-3px) !important; box-shadow: 0 10px 22px rgba(0, 128, 128, 0.24) !important; }
+[data-testid="stMain"] .stButton button:not(.st-key-crumbs button):active, [data-testid="stMain"] .stDownloadButton button:active { transform: translateY(0) scale(0.98) !important; box-shadow: none !important; }
+[data-testid="stMain"] button[kind="primary"]:hover, [data-testid="stMain"] button[data-testid="stBaseButton-primary"]:hover {
+  background: linear-gradient(135deg, #00858a, #3C488F) !important; }
+[data-testid="stMain"] [class*="st-key-tile_"] .stButton button:hover {
+  background: linear-gradient(135deg, #006d72, #2f3a78) !important; border-color: transparent !important; }
+[data-testid="stMain"] .stButton button [data-testid="stIconMaterial"] { transition: transform 0.18s ease; }
+[data-testid="stMain"] .stButton button:hover [data-testid="stIconMaterial"] { transform: translateX(4px); }
+[data-testid="stMain"] [class*="st-key-prev"] .stButton button:hover [data-testid="stIconMaterial"] { transform: translateX(-4px); }
+section[data-testid="stSidebar"] .stButton button:hover { transform: translateX(4px); }
+@media (prefers-reduced-motion: reduce) { .stApp button:hover, .stApp button:hover * { transform: none !important; } }
+
+/* ---------- Animated name: the two i's are candlesticks ---------- */
+.fx { --up: #4ade80; --down: #f87171; display: inline-flex; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800;
+  letter-spacing: -0.03em; line-height: 1.2; white-space: nowrap; }
+.fx i { position: relative; width: 0.24em; height: 1.2em; margin: 0 0.06em; --c: var(--up); --d: 0.3s; }
+.fx i.dn { --c: var(--down); --d: 0.75s; }
+.fx i::before, .fx i::after { content: ""; position: absolute; background: var(--c); transform-origin: bottom;
+  animation: fxGrow 0.6s cubic-bezier(.2,.7,.2,1) backwards; }
+.fx i::before { left: 50%; width: 0.06em; margin-left: -0.03em; top: 0.14em; bottom: 0.12em; animation-delay: var(--d); }
+.fx i::after { left: 0; right: 0; top: 0.4em; bottom: 0.24em; border-radius: 0.06em; animation-delay: calc(var(--d) + 0.25s); }
+@keyframes fxGrow { from { transform: scaleY(0); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .fx i::before, .fx i::after { animation: none !important; } }
+.st-key-bt_hero .fx { font-size: 1.45em; --down: #ffaaaa; }
+
 /* ---------- Dropdown tags and help icons ---------- */
 .stApp span[data-baseweb="tag"] { background: #d7ecec !important; border-radius: 8px !important; }
 .stApp span[data-baseweb="tag"] * { color: #0b192c !important; -webkit-text-fill-color: #0b192c !important; fill: #0b192c !important; }
@@ -1312,6 +1340,11 @@ NAV_ICONS = {
     "algo": ":material/smart_toy:",
     "compare": ":material/compare_arrows:",
 }
+def brand() -> str:
+    """The name with its two i's drawn as a green and a red candle. Screen readers just hear the name."""
+    return f'<span class="fx" role="img" aria-label="{APP_TITLE}">F<i></i>nlyt<i class="dn"></i>x</span>'
+
+
 LOGO_SVG = (
     '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ffffff" stroke-width="2" '
     'stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/>'
@@ -1320,8 +1353,8 @@ LOGO_SVG = (
 
 with st.sidebar:
     st.markdown(
-        f'<div class="sb-brand"><div class="sb-logo">{LOGO_SVG}</div><div><div class="sb-name">{APP_TITLE}</div>'
-        f'<div class="sb-sub">{APP_SUBTITLE}</div></div></div>',
+        f'<div class="sb-brand"><div class="sb-logo">{LOGO_SVG}</div><div><div class="sb-name">{brand()}</div>'
+        f'<div class="sb-sub">{APP_TAGLINE}, NMIMS Bengaluru</div></div></div>',
         unsafe_allow_html=True,
     )
     sb_market = st.container()
@@ -1855,7 +1888,7 @@ def page_home():
     with st.container(key="bt_hero"):
         st.markdown(
             f'<div class="bh"><div class="bh-top">{prices.index.min():%d %b %Y} to {line.index.max():%d %b %Y}</div>'
-            f"<h1>PSU Bank Analytics</h1><p>See how {len(BANKS)} Indian banks performed, how they affect each other, "
+            f"<h1>{brand()}</h1><p><b>{APP_TAGLINE}.</b> See how {len(BANKS)} Indian banks performed, how they affect each other, "
             f"and the best way to split your money between them.</p>"
             f'<div class="bh-fig"><b>₹{ends[lead]:,.0f}</b>is what ₹100 in {SYM_TO_NAME.get(lead, lead)} became over {span}. '
             f"No other bank here did better.</div></div>",
