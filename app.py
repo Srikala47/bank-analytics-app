@@ -104,6 +104,8 @@ VIEWS = {
         ("fit", "Actual vs fitted", "How well the model tracks the data"),
         ("diag", "Diagnostics", "Residual checks for a valid model"),
         ("bounds", "Bounds test", "Is there a long-run relationship?"),
+        ("lag", "Distributed lag test", "Does another bank's past price help explain this one?"),
+        ("lagsum", "Lag results: 1 and 5 years", "Every bank pair, live and from our report"),
         ("output", "Full output", "Complete statsmodels summary"),
     ],
     "algo": [
@@ -995,6 +997,22 @@ section[data-testid="stSidebar"] { background: rgba(6, 22, 32, 0.80) !important;
 /* Streamlit's own toolbar icons (Share, star, GitHub) */
 [data-testid="stToolbarActions"] { filter: brightness(0) invert(1); }
 [data-testid="stHeader"] button, [data-testid="stHeader"] button * { color: #ffffff !important; }
+
+/* ---------- Distributed lag pages ---------- */
+.lag-pic { background: #ffffff; border: 1px solid #cbd7e2; border-radius: 22px; padding: 22px 26px; }
+.lag-pic svg { width: 100%; height: auto; max-height: 270px; display: block; }
+.lag-m { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+.lag-m > div { background: #ffffff; border: 1px solid #cbd7e2; border-radius: 22px; padding: 22px 24px; color: #334155; line-height: 1.55; }
+.lag-m h4 { margin: 0 0 6px !important; padding: 0 !important; font-size: 1.12rem !important; color: #0b192c !important; }
+.lag-eq { background: #eef4f7; border-radius: 12px; padding: 11px 14px; margin: 12px 0; color: #0b192c; font-weight: 600; font-size: 0.94rem; }
+.lag-m table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.lag-m td, .lag-m th { border: 0 !important; border-top: 1px solid #e2e8f0 !important; padding: 7px 4px !important; text-align: right; color: #0b192c; font-size: 0.92rem; }
+.lag-m td:first-child, .lag-m th:first-child { text-align: left; color: #475569; }
+.lag-v { border-radius: 22px; padding: 24px 28px; background: rgba(9, 24, 42, 0.80); border: 1px solid rgba(148, 178, 208, 0.28); color: #dbe7f0; line-height: 1.55; }
+.lag-v b.big { display: block; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.6rem; line-height: 1.25; color: #ffffff; margin-bottom: 6px; }
+.matrix tbody th, .matrix tbody td { white-space: nowrap; }
+.lag-yes { background: #dcfce7; color: #166534; } .lag-no { background: #e8edf2; color: #334155; }
+.lag-tag { display: inline-block; border-radius: 999px; padding: 3px 11px; font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
 </style>
 """.replace("__FAR__", star_tile(7, 170, (0.4, 0.8), 0))
    .replace("__MID__", star_tile(21, 60, (0.7, 1.2), 7))
@@ -1371,7 +1389,7 @@ VIEW_ICONS = {
     "data": {"prices": "line", "stats": "table", "corr": "link", "dist": "bars", "dd": "down", "download": "download"},
     "portfolio": {"frontier": "target", "weights": "pie", "scorecard": "award", "growth": "line",
                   "forecast": "sparkle", "inputs": "sliders"},
-    "ardl": {"adf": "flask", "model": "layers", "fit": "activity", "diag": "shield", "bounds": "anchor", "output": "file"},
+    "ardl": {"adf": "flask", "model": "layers", "fit": "activity", "diag": "shield", "bounds": "anchor", "lag": "calendar", "lagsum": "table", "output": "file"},
     "algo": {"signals": "pin", "equity": "wallet", "drawdown": "down", "metrics": "table", "trades": "list",
              "scoreboard": "trophy", "heatmap": "flame"},
     "market": {"live": "radio", "vs_nifty": "compare", "beta": "sigma", "returns": "calendar", "explorer": "search",
@@ -2067,7 +2085,7 @@ def page_home():
 # FOLDER LANDING PAGE
 # ===========================================================================
 # How wide each tile is (out of 12) for a folder with this many views. Each row adds up to 12.
-BENTO = {4: (7, 5, 5, 7), 5: (7, 5, 4, 4, 4), 6: (5, 4, 3, 3, 4, 5), 7: (6, 3, 3, 3, 3, 3, 3)}
+BENTO = {4: (7, 5, 5, 7), 5: (7, 5, 4, 4, 4), 6: (5, 4, 3, 3, 4, 5), 7: (6, 3, 3, 3, 3, 3, 3), 8: (5, 4, 3, 3, 4, 5, 6, 6)}
 
 
 def page_folder(sec: str):
@@ -2837,7 +2855,303 @@ def page_portfolio(v: str):
 # ===========================================================================
 # ARDL
 # ===========================================================================
+# ---------------------------------------------------------------------------
+# DISTRIBUTED LAG TEST — the Group 8 method: daily prices, two lags, restricted vs unrestricted
+# ---------------------------------------------------------------------------
+# Figures exactly as submitted in the group report, December 2026 (base bank: Central Bank of India).
+# (observations, F, p, SSE restricted, SSE unrestricted, R², λ, λ/(1-λ), weighted mean lag)
+LAG_REPORT = {
+    ("UCOBANK", "1 Year"): (245, 0.132, 0.8763, 88.81, 88.72, 0.947, -1.0038, -0.501, 265.285),
+    ("IOB", "1 Year"): (245, 0.557, 0.5739, 88.81, 88.40, 0.947, -0.3825, -0.277, 0.380),
+    ("CANBK", "5 Years"): (1234, 0.822, 0.4398, 1499.50, 1497.50, 0.993, -1.0136, -0.503, 75.421),
+    ("IOB", "5 Years"): (1234, 4.930, 0.0074, 1499.50, 1487.57, 0.993, -1.5414, -0.607, 3.847),
+    ("UCOBANK", "5 Years"): (1234, 0.374, 0.6883, 1499.50, 1498.59, 0.993, -0.9439, -0.486, -15.817),
+}
+
+
+def lag_regression(y, own, other) -> dict:
+    """Fit both models by least squares and compare them with a joint F-test.
+
+    own and other are lists of lagged columns. H0: every coefficient on `other` is zero."""
+    from scipy import stats as sps
+    y, own, other = np.asarray(y, float), np.column_stack(own), np.column_stack(other)
+    n, q = len(y), other.shape[1]
+    Xr = np.column_stack([np.ones(n), own])
+    Xu = np.column_stack([Xr, other])
+
+    def ols(X):
+        b = np.linalg.lstsq(X, y, rcond=None)[0]
+        e = y - X @ b
+        return b, e, float(e @ e)
+
+    br, er, sse_r = ols(Xr)
+    bu, eu, sse_u = ols(Xu)
+    df2 = n - Xu.shape[1]
+    F = ((sse_r - sse_u) / q) / (sse_u / df2)
+    # solve through QR: price levels are close to collinear, and this keeps the standard errors accurate
+    Ri = np.linalg.inv(np.linalg.qr(Xu)[1])
+    se = np.sqrt(sse_u / df2 * (Ri ** 2).sum(axis=1))
+    t = bu / se
+    tss = float(((y - y.mean()) ** 2).sum())
+    g1, g2 = bu[1 + own.shape[1]], bu[2 + own.shape[1]]
+    lam = g2 / g1 if abs(g1) > 1e-12 else np.nan
+    m = eu - eu.mean()
+    return {
+        "n": n, "q": q, "df2": df2, "F": F, "p": float(sps.f.sf(F, q, df2)), "crit": float(sps.f.ppf(0.95, q, df2)),
+        "sse_r": sse_r, "sse_u": sse_u, "r2_r": 1 - sse_r / tss, "r2_u": 1 - sse_u / tss,
+        "coef_r": br, "coef": bu, "se": se, "pv": 2 * sps.t.sf(np.abs(t), df2), "half": sps.t.ppf(0.975, df2) * se,
+        "g1": g1, "g2": g2, "lam": lam,
+        "mean_lam": lam / (1 - lam) if np.isfinite(lam) and abs(1 - lam) > 1e-12 else np.nan,
+        "mean_w": (g1 + 2 * g2) / (g1 + g2) if abs(g1 + g2) > 1e-12 else np.nan,
+        "own_sum": float(br[1:].sum()), "dw": float((np.diff(eu) ** 2).sum() / sse_u),
+        "kurt": float((m ** 4).mean() / (m ** 2).mean() ** 2),
+    }
+
+
+@st.cache_data(show_spinner=False)
+def c_lag(px_: pd.DataFrame, base: str, other: str) -> dict:
+    """Today's price of `base` on its own last two prices, with and without the last two prices of `other`."""
+    d = px_[[base, other]].dropna()
+    f = pd.DataFrame({"y": d[base], "a1": d[base].shift(1), "a2": d[base].shift(2),
+                      "b1": d[other].shift(1), "b2": d[other].shift(2)}).dropna()
+    return lag_regression(f["y"], [f["a1"], f["a2"]], [f["b1"], f["b2"]])
+
+
+def lag_picture(base: str, other: str, hit: bool) -> str:
+    """Diagram of the question: which past prices feed into today's price?"""
+    col, line = color_map[other], GAIN if hit else "#94a3b8"
+    box = lambda x, y, t, sub, c, fill: (
+        f'<rect x="{x}" y="{y}" width="190" height="64" rx="14" fill="{fill}" stroke="{c}" stroke-width="2"/>'
+        f'<text x="{x + 95}" y="{y + 28}" text-anchor="middle" font-size="16" font-weight="700" fill="{INK}">{t}</text>'
+        f'<text x="{x + 95}" y="{y + 49}" text-anchor="middle" font-size="14" fill="#475569">{sub}</text>')
+    head = lambda i, c: (f'<marker id="{i}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">'
+                         f'<path d="M0 0L10 5L0 10z" fill="{c}"/></marker>')
+    cb = color_map[base]
+    return (
+        f'<div class="lag-pic"><svg viewBox="0 0 1000 250" role="img" font-family="Inter, sans-serif" '
+        f'aria-label="Past prices of {base} explain its price today. Do past prices of {other} add anything?">'
+        f'<defs>{head("lagA", cb)}{head("lagB", line)}</defs>'
+        + box(20, 22, base, "2 days ago", cb, "#ffffff") + box(240, 22, base, "yesterday", cb, "#ffffff")
+        + box(20, 164, other, "2 days ago", col, "#ffffff") + box(240, 164, other, "yesterday", col, "#ffffff")
+        + box(780, 93, base, "price today", INK, "#eef4f7")
+        + f'<path d="M430 54 C590 54, 640 100, 772 114" fill="none" stroke="{cb}" stroke-width="7" marker-end="url(#lagA)"/>'
+        f'<path d="M430 196 C590 196, 640 150, 772 136" fill="none" stroke="{line}" stroke-width="{5 if hit else 3}" '
+        f'stroke-dasharray="{"none" if hit else "8 8"}" marker-end="url(#lagB)"/>'
+        f'<text x="600" y="42" text-anchor="middle" font-size="16" font-weight="700" fill="{INK}">Explains almost everything</text>'
+        f'<text x="600" y="222" text-anchor="middle" font-size="16" font-weight="700" fill="{INK}">'
+        f'{"Adds a small, real improvement" if hit else "Adds nothing we can be sure of"}</text></svg></div>')
+
+
+def lag_tag(p: float) -> str:
+    return f'<span class="lag-tag {"lag-yes" if p < 0.05 else "lag-no"}">{"Lags matter" if p < 0.05 else "No lag effect found"}</span>'
+
+
+def page_lag(v: str):
+    nm = lambda b: SYM_TO_NAME.get(b, b)
+    ss = st.session_state
+    if ss.get("p_lag_base") not in BANKS:
+        ss.p_lag_base = "CENTRALBK" if "CENTRALBK" in BANKS else BANKS[0]
+    base = ss.p_lag_base
+    others = [b for b in BANKS if b != base]
+    if ss.get("p_lag_other") not in others:
+        ss.p_lag_other = "IOB" if "IOB" in others else others[0]
+
+    if v == "lag":
+        c1, c2 = st.columns(2)
+        c1.selectbox("Bank to explain", BANKS, key="p_lag_base", format_func=nm)
+        c2.selectbox("Does this bank's past price help?", others, key="p_lag_other", format_func=nm)
+        other = ss.p_lag_other
+        R = c_lag(prices, base, other)
+        hit = R["p"] < 0.05
+        cut = (R["sse_r"] - R["sse_u"]) / R["sse_r"]
+        st.markdown(
+            f'<div class="lag-v"><b class="big">{"Yes, a little." if hit else "No."} {nm(other)}\'s last two prices '
+            f'{"help" if hit else "don’t help"} explain {nm(base)}\'s price today.</b>'
+            f'Tested on {R["n"]:,} trading days ({win}). Adding {other} cuts the unexplained error by only {cut:.2%}'
+            + (", but over this many days that is more than luck would give." if hit else ", which is no more than luck would give.") + "</div>",
+            unsafe_allow_html=True)
+        st.markdown(lag_picture(base, other, hit), unsafe_allow_html=True)
+
+        # 1. restricted vs unrestricted
+        st.markdown(sec_title("Restricted and unrestricted models", "scale")
+                    + '<div class="sec-note">The same regression twice: once without the other bank, once with it. '
+                    "If the second is clearly better, the other bank matters.</div>", unsafe_allow_html=True)
+        rows_r = zip(["Constant", f"{base}, yesterday", f"{base}, 2 days ago"], R["coef_r"])
+        rows_u = zip(["Constant", f"{base}, yesterday", f"{base}, 2 days ago", f"{other}, yesterday (γ₁)", f"{other}, 2 days ago (γ₂)"], R["coef"], R["pv"])
+        st.markdown(
+            f'<div class="lag-m"><div><h4>Restricted</h4>Only {nm(base)}\'s own past prices.'
+            f'<div class="lag-eq">{base} today = a + b₁ × yesterday + b₂ × 2 days ago</div>'
+            "<table><tr><th>Term</th><th>Coefficient</th></tr>" + "".join(f"<tr><td>{a}</td><td>{x:.4f}</td></tr>" for a, x in rows_r)
+            + f'<tr><td>R²</td><td>{R["r2_r"]:.4f}</td></tr><tr><td><b>Unexplained error (SSE)</b></td><td><b>{R["sse_r"]:,.2f}</b></td></tr></table></div>'
+            f'<div><h4>Unrestricted</h4>The same, plus {nm(other)}\'s past prices.'
+            f'<div class="lag-eq">… + γ₁ × {other} yesterday + γ₂ × {other} 2 days ago</div>'
+            "<table><tr><th>Term</th><th>Coefficient</th><th>p-value</th></tr>"
+            + "".join(f"<tr><td>{a}</td><td>{x:.4f}</td><td>{p_:.3f}</td></tr>" for a, x, p_ in rows_u)
+            + f'<tr><td>R²</td><td>{R["r2_u"]:.4f}</td><td></td></tr><tr><td><b>Unexplained error (SSE)</b></td><td><b>{R["sse_u"]:,.2f}</b></td><td></td></tr></table></div></div>',
+            unsafe_allow_html=True)
+        lab = [f"{base}<br>yesterday", f"{base}<br>2 days ago", f"{other}<br>yesterday", f"{other}<br>2 days ago"]
+        fig = go.Figure(go.Bar(x=lab, y=R["coef"][1:], width=0.55, marker_color=[color_map[base]] * 2 + [color_map[other]] * 2,
+                               error_y=dict(type="data", array=R["half"][1:], color=INK, thickness=1.6, width=7),
+                               text=[f"{x:.3f}" for x in R["coef"][1:]], textposition="inside", insidetextanchor="start"))
+        fig.add_hline(y=0, line_color="#64748b")
+        fig.update_layout(title="How much each past price counts", yaxis_title="Coefficient", showlegend=False)
+        chart(fig, 430)
+        insight("What drives today's price?", [
+            f"<b>{nm(base)}'s own price yesterday</b> does nearly all the work, with a weight of <b>{R['coef'][1]:.2f}</b>.",
+            f"{nm(other)}'s two weights are {R['g1']:+.3f} and {R['g2']:+.3f}"
+            + (". They point in opposite directions, so they largely cancel out." if R["g1"] * R["g2"] < 0 else "."),
+        ], "The thin black line on each bar is the 95% range. If it crosses zero, that price on its own could easily have no effect.")
+
+        # 2. F-test
+        from scipy import stats as sps
+        st.markdown(sec_title("F-test on the lags", "flask")
+                    + f'<div class="sec-note">H₀: γ₁ = γ₂ = 0, meaning {nm(other)}\'s past prices add nothing.</div>', unsafe_allow_html=True)
+        st.markdown('<div class="kpis">' + kpi("F-statistic", f'{R["F"]:.3f}', f'needs to beat {R["crit"]:.3f}', "pos" if hit else "navy")
+                    + kpi("Critical value (5%)", f'{R["crit"]:.3f}', f'with {R["q"]} and {R["df2"]:,} degrees of freedom')
+                    + kpi("p-value", f'{R["p"]:.4f}', "below 0.05 counts as real", "pos" if hit else "navy")
+                    + kpi("Decision", "Reject H₀" if hit else "Keep H₀", "the lags matter" if hit else "no lag effect found", "pos" if hit else "navy")
+                    + "</div>", unsafe_allow_html=True)
+        top = max(6.0, R["F"] * 1.2, R["crit"] * 1.5)
+        gx = np.linspace(0, top, 300)
+        gy = sps.f.pdf(gx, R["q"], R["df2"])
+        tail = gx >= R["crit"]
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(x=gx, y=gy, mode="lines", line=dict(color=INDIGO, width=3), name="If the lags did nothing", hoverinfo="skip"))
+        fig.add_trace(go.Scatter(x=gx[tail], y=gy[tail], mode="lines", fill="tozeroy", line=dict(width=0), fillcolor="rgba(21,128,61,0.35)",
+                                 name="Reject H₀ (5%)", hoverinfo="skip"))
+        fig.add_vline(x=R["crit"], line_dash="dash", line_color="#475569", annotation_text=f"critical {R['crit']:.2f}", annotation_position="top right")
+        fig.add_vline(x=R["F"], line_width=3, line_color=GAIN if hit else AMBER, annotation_text=f"<b>ours {R['F']:.2f}</b>",
+                      annotation_position="top right" if abs(R["F"] - R["crit"]) > 0.7 or R["F"] > R["crit"] else "top left")
+        fig.update_layout(title="Where does our F-statistic fall?", xaxis_title="F-statistic", yaxis_title="How likely by chance",
+                          legend=dict(orientation="h", y=-0.2), yaxis_range=[0, 1.12])
+        chart(fig, 430)
+        insight("Reading the F-test", [
+            f"F = (({R['sse_r']:,.2f} − {R['sse_u']:,.2f}) ÷ {R['q']}) ÷ ({R['sse_u']:,.2f} ÷ {R['df2']:,}) = <b>{R['F']:.3f}</b>.",
+            (f"It lands in the green zone, past {R['crit']:.2f}, so we <b>reject H₀</b>." if hit
+             else f"It falls short of the green zone at {R['crit']:.2f}, so we <b>can't reject H₀</b>."),
+            f"If {other}'s lags really did nothing, a result this large would turn up by chance about <b>{R['p']:.1%}</b> of the time.",
+        ], "The curve shows the F values you'd expect if the other bank had no effect. Only 5% of them reach the green zone.")
+
+        # 3. lambda and mean lag
+        st.markdown(sec_title("λ and mean lag", "activity")
+                    + '<div class="sec-note">λ is how much of the effect is left after each day. The mean lag is how long the effect takes on average.</div>',
+                    unsafe_allow_html=True)
+        lam_ok = 0 < R["lam"] < 1
+        w_ok = R["g1"] * R["g2"] > 0
+        st.markdown('<div class="kpis">' + kpi("λ = γ₂ ÷ γ₁", f'{R["lam"]:.4f}', "between 0 and 1, so it can be used" if lam_ok else "must be between 0 and 1")
+                    + kpi("Mean lag, λ ÷ (1 − λ)", f'{R["mean_lam"]:.3f}', "days" if lam_ok else "no real meaning here")
+                    + kpi("Weighted mean lag", f'{R["mean_w"]:,.3f}', "days" if w_ok else "no real meaning here")
+                    + kpi("Can we use them?", "Yes" if hit and lam_ok else "No", "see the reason beside the chart") + "</div>", unsafe_allow_html=True)
+        fig = go.Figure()
+        fig.add_trace(go.Bar(x=["Yesterday (γ₁)", "2 days ago (γ₂)"], y=[R["g1"], R["g2"]], width=0.4, name=f"{other}, what we found",
+                             marker_color=color_map[other], text=[f"{R['g1']:+.4f}", f"{R['g2']:+.4f}"], textposition="outside", cliponaxis=False))
+        fig.add_trace(go.Scatter(x=["Yesterday (γ₁)", "2 days ago (γ₂)"], y=[R["g1"], R["g1"] * 0.5], mode="lines+markers", name="What a fading effect looks like",
+                                 line=dict(color="#64748b", width=2.5, dash="dash"), marker=dict(size=9)))
+        fig.add_hline(y=0, line_color="#64748b")
+        fig.update_layout(title="Does the effect fade day by day?", yaxis_title="Effect on price", legend=dict(orientation="h", y=-0.16))
+        chart(fig, 430)
+        why = ("λ is between 0 and 1, so the effect fades the way the formula expects." if lam_ok
+               else "The two effects have <b>opposite signs</b>, so λ is negative. The formula needs an effect that shrinks steadily, and this one flips instead."
+               if R["lam"] < 0 else "The second day's effect is <b>bigger</b> than the first, so the effect isn't fading and the formula doesn't apply.")
+        insight("Can we trust the mean lag?", [
+            why,
+            (f"The weighted mean lag divides by γ₁ + γ₂, which is only {R['g1'] + R['g2']:+.4f}. Dividing by a number near zero gives a misleading answer."
+             if not w_ok else ""),
+            ("" if hit else "The F-test found no lag effect either, so there is no delay to measure."),
+            "Report these numbers, but don't read them as a number of days." if not (hit and lam_ok) else "",
+        ], "In a true fading effect, the second bar would be shorter than the first and point the same way, like the dashed line.")
+
+        checks = [
+            (R["own_sum"] < 0.95, "Prices wander.", f"{base}'s own two lags add up to {R['own_sum']:.3f}. "
+             + ("Close to 1 means the price behaves almost like a random walk, so a high R² mostly says that today is close to yesterday."
+                if R["own_sum"] >= 0.95 else "That is comfortably below 1.")),
+            (1.8 < R["dw"] < 2.2, "Leftover pattern.", f"Durbin-Watson is {R['dw']:.2f}. " + ("Close to 2, so two lags are enough." if 1.8 < R["dw"] < 2.2 else "Away from 2, so two lags may not be enough.")),
+            (R["kurt"] < 5, "Extreme days.", f"Kurtosis is {R['kurt']:.1f}, against 3 for normal data. " + ("A few very large days could be driving the result." if R["kurt"] >= 5 else "No sign that a few days drive the result.")),
+        ]
+        st.markdown('<div class="guide"><div class="gt">How far can we trust this test?</div>' + "".join(
+            f'<div class="chk"><i class="{"pos" if ok else "neg"}">{"✓" if ok else "!"}</i><span><b>{a}</b> {b}</span></div>' for ok, a, b in checks) + "</div>",
+            unsafe_allow_html=True)
+        if base == "CENTRALBK" and (other, period_label) in LAG_REPORT:
+            q_ = LAG_REPORT[(other, period_label)]
+            insight("Compared with our report", [
+                f"Our report found F = <b>{q_[1]:.3f}</b> and p = <b>{q_[2]:.4f}</b> on {q_[0]:,} days: {'reject' if q_[2] < 0.05 else 'fail to reject'} H₀.",
+                f"The live data gives F = <b>{R['F']:.3f}</b> and p = <b>{R['p']:.4f}</b>: "
+                + ("the same decision." if (q_[2] < 0.05) == hit else "<b>a different decision</b>, because the period has moved on since the report."),
+            ], "Small differences are normal. The live window moves forward each day, and Yahoo adjusts past prices for dividends.")
+        return
+
+    # ---------------------------------------------------------------- summary page
+    st.selectbox("Bank to explain", BANKS, key="p_lag_base", format_func=nm)
+    res = {(b, k): c_lag(df, base, b) for k, df in data_by_period.items() for b in others}
+    wins = [k for k, x in res.items() if x["p"] < 0.05]
+    shown = base == "CENTRALBK"
+    st.markdown(
+        f'<div class="lag-v"><b class="big">{len(wins)} of {len(res)} tests found a lag effect on {nm(base)}.</b>'
+        + (("It came from " + " and ".join(f"{nm(b)} over {k.lower()}" for b, k in wins) + ". ") if wins else "")
+        + f"In every other case, yesterday's price of {nm(base)} already tells us what the other bank could.</div>", unsafe_allow_html=True)
+    fig = go.Figure()
+    for k, c in zip(data_by_period, (TEAL, INDIGO)):
+        fig.add_trace(go.Bar(x=[nm(b) for b in others], y=[res[(b, k)]["F"] for b in others], name=k, marker_color=c,
+                             text=[f"{res[(b, k)]['F']:.2f}" for b in others], textposition="outside", cliponaxis=False))
+    crit = max(x["crit"] for x in res.values())
+    fig.add_hline(y=crit, line_dash="dash", line_color=LOSS, annotation_text=f"needs to pass about {crit:.2f}", annotation_position="top left")
+    fig.update_layout(title=f"F-statistic for each bank, explaining {nm(base)}", barmode="group", yaxis_title="F-statistic",
+                      legend=dict(orientation="h", y=-0.14))
+    chart(fig, 450)
+    best = max(res, key=lambda k: res[k]["F"])
+    insight("What the chart shows", [
+        f"The strongest result is <b>{nm(best[0])}</b> over {best[1].lower()}: F = <b>{res[best]['F']:.2f}</b>, p = {res[best]['p']:.4f}.",
+        "A bar must reach the dashed line before we can say the other bank's past prices matter.",
+        f"With {len(res)} tests at the 5% level, about {0.05 * len(res):.1f} would pass by luck alone, so one narrow pass isn't strong proof.",
+    ], "Taller bars mean the other bank's last two prices improved the model more.")
+
+    st.markdown(sec_title("Every test in one table", "table")
+                + ('<div class="sec-note">Live figures update with the market. The report figures are the ones Group 8 submitted.</div>' if shown else ""),
+                unsafe_allow_html=True)
+    head = "<th>Bank</th><th>Period</th><th>Days</th><th>SSE without</th><th>SSE with</th><th>F</th><th>p-value</th><th>Live result</th>"
+    if shown:
+        head += "<th>Report F</th><th>Report p</th><th>Report result</th>"
+    body = ""
+    for b in others:
+        for k in data_by_period:
+            x = res[(b, k)]
+            body += (f'<tr><th><span class="dot" style="background:{color_map[b]}"></span>{nm(b)}</th><td>{k}</td><td>{x["n"]:,}</td><td>{x["sse_r"]:,.2f}</td>'
+                     f'<td>{x["sse_u"]:,.2f}</td><td>{x["F"]:.3f}</td><td>{x["p"]:.4f}</td><td>{lag_tag(x["p"])}</td>')
+            if shown:
+                q_ = LAG_REPORT.get((b, k))
+                body += (f"<td>{q_[1]:.3f}</td><td>{q_[2]:.4f}</td><td>{lag_tag(q_[2])}</td>" if q_ else '<td colspan="3" style="color:#475569">Not in the report</td>')
+            body += "</tr>"
+    st.markdown(f'<div class="matrix-wrap"><table class="matrix"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>', unsafe_allow_html=True)
+
+    st.markdown(sec_title("λ and mean lag for every pair", "activity"), unsafe_allow_html=True)
+    body = "".join(
+        f'<tr><th><span class="dot" style="background:{color_map[b]}"></span>{nm(b)}</th><td>{k}</td><td>{x["g1"]:+.4f}</td><td>{x["g2"]:+.4f}</td>'
+        f'<td>{x["lam"]:.4f}</td><td>{x["mean_lam"]:.3f}</td><td>{x["mean_w"]:,.3f}</td>'
+        f'<td>{"Usable" if x["p"] < 0.05 and 0 < x["lam"] < 1 else "Report only, don’t interpret"}</td></tr>'
+        for b in others for k in data_by_period for x in [res[(b, k)]])
+    st.markdown('<div class="matrix-wrap"><table class="matrix"><thead><tr><th>Bank</th><th>Period</th><th>γ₁, yesterday</th><th>γ₂, 2 days ago</th><th>λ</th>'
+                f"<th>λ ÷ (1 − λ)</th><th>Weighted mean lag</th><th>Can we use it?</th></tr></thead><tbody>{body}</tbody></table></div>", unsafe_allow_html=True)
+    neg = sum(x["lam"] < 0 for x in res.values())
+    insight("Why the mean lags look strange", [
+        f"λ is negative in <b>{neg} of {len(res)}</b> tests, because γ₁ and γ₂ point in opposite directions." if neg else "No λ is negative in the current data.",
+        "The formula only works when the effect fades steadily, which needs λ between 0 and 1.",
+        "When γ₁ and γ₂ nearly cancel, the weighted mean lag divides by almost zero, which is how our report got 265 for UCO Bank over 1 year." if shown else "",
+    ])
+    if shown:
+        st.markdown(
+            '<div class="lag-m"><div><h4>What our report concluded</h4>Central Bank of India\'s price is explained almost entirely by its own past prices. '
+            "UCO Bank and Canara Bank showed no lag effect in the periods tested. IOB showed a real but small one over 5 years (F = 4.930, p = 0.0074) "
+            "that didn't hold over the latest year.</div>"
+            "<div><h4>Why so little lag effect?</h4>All four are public sector banks. News such as recapitalisation, RBI policy and PSU bank rallies "
+            "tends to hit them on the same day, so yesterday's price of one bank has little left to tell us about another.</div>"
+            "<div><h4>Limits to mention</h4>Share prices wander, so the high R² mostly shows that today is close to yesterday. A few extreme days may drive "
+            "the IOB result. The stationarity and bounds test pages check the first point.</div></div>", unsafe_allow_html=True)
+
+
 def page_ardl(v: str):
+    if v in ("lag", "lagsum"):
+        page_lag(v)
+        return
     with st.expander("⚙️ ARDL settings", expanded=(v == "model")):
         c1, c2, c3 = st.columns(3)
         c1.selectbox("Dependent variable (Y)", BANKS, key="p_ardl_dep")
