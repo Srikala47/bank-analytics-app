@@ -163,9 +163,10 @@ h1, h2, h3, h4 {
   background: transparent !important;
 }
 .block-container {
-  padding-top: 4.5rem !important;  /* clears Streamlit's 60px toolbar, which would otherwise catch clicks */
-  padding-bottom: 3rem;
-  max-width: 1320px;
+  /* 4.25rem clears Streamlit's 60px toolbar, which would otherwise catch clicks */
+  padding: 4.25rem clamp(1rem, 2.4vw, 3rem) 3rem !important;
+  max-width: 2200px !important;
+  width: 100% !important;
 }
 
 /* ---------- Sidebar scrolling fix & dark teal theme ---------- */
@@ -604,6 +605,29 @@ section.main .stButton button,
 [class*="st-key-sub_"]:hover .stButton button [data-testid="stIconMaterial"] { color:#ffffff !important; }
 [class*="st-key-quick_"] .stButton button { min-height:58px; justify-content:flex-start !important; padding-left:18px !important; }
 [class*="st-key-quick_"] .stButton button [data-testid="stIconMaterial"] { background:#e6f5f5; border-radius:9px; padding:5px; }
+/* ---------- Use the whole screen ---------- */
+/* the style sheet itself is an element on the page: take it out of the layout so it leaves no gap */
+[data-testid="stMain"] div:has(> [data-testid="stMarkdown"] style) { position: absolute !important; height: 0 !important; }
+.insight li { max-width: 92ch; }
+@media (min-width: 1500px) {
+  .insight ul:has(li:nth-child(3)) { columns: 2; column-gap: 56px; }
+  .insight li { break-inside: avoid; }
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] { height: 2.5rem !important; min-height: 0 !important; padding: 0.4rem 0.6rem 0 !important; margin: 0 !important; }
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding-top: 0 !important; }
+section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: 0.3rem !important; }
+section[data-testid="stSidebar"] .stButton button > div,
+section[data-testid="stSidebar"] .stButton button > span { width: 100%; justify-content: flex-start !important; text-align: left; }
+section[data-testid="stSidebar"] .stButton button p { text-align: left; }
+section[data-testid="stSidebar"] [data-testid="stRadio"], section[data-testid="stSidebar"] [role="radiogroup"] { width: 100%; }
+section[data-testid="stSidebar"] .sb-label { margin: 12px 0 2px 6px; }
+
+/* Home: chart beside the summary */
+.note { background: #ffffff; border: 1px solid #cbd7e2; border-radius: 16px; padding: 22px 24px; height: 100%; box-sizing: border-box; }
+.note h3 { font-size: 1.1rem !important; margin: 0 0 6px !important; padding: 0 !important; color: #0b192c !important; }
+.note-row { padding: 13px 0; border-top: 1px solid #e2e8f0; font-size: 0.9rem; color: #475569; line-height: 1.45; } .note-row:first-of-type { border-top: 0; }
+.note-row b { display: block; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.22rem; color: #0b192c; }
+
 /* ---------- Breadcrumbs ---------- */
 [data-testid="stMain"] .st-key-crumbs { flex-direction: row !important; flex-wrap: wrap; align-items: center; gap: 0 !important; margin-left: -8px; }
 .st-key-crumbs > div { width: auto !important; flex: 0 0 auto !important; display: flex; align-items: center; }
@@ -1735,7 +1759,10 @@ def page_home():
     )
 
     st.fragment(live_market_bar, run_every=LIVE_EVERY if market_status()[0] else 300)()
-    bq, _ = get_quotes({b: ticker_of(b) for b in BANKS})
+    bq, bq_src = get_quotes({b: ticker_of(b) for b in BANKS})
+    # The price history is refreshed every 6 hours, so the cards take their latest price from the live quotes
+    fresh = bq_src == "live" and source == "Live – Yahoo Finance"
+    now_px = {b: float(bq.loc[b, "last"]) if fresh and b in bq.index else float(prices[b].iloc[-1]) for b in BANKS}
 
     st.markdown(
         sec_title(f"Your {len(BANKS)} banks", "bank", f'<span class="sec-count">{period_label} return</span>'),
@@ -1743,12 +1770,12 @@ def page_home():
     )
     cols = card_columns(len(BANKS))
     for col, b in zip(cols, BANKS):
-        r = float(stats.loc[b, "Total return"])
+        r = now_px[b] / float(prices[b].iloc[0]) - 1
         up = r >= 0
         col.markdown(
             f'<div class="tick" style="--c:{color_map[b]}"><div class="tick-top"><div class="tick-sym">{b}</div>'
             f'<span class="tick-pill {"up" if up else "down"}">{"▲" if up else "▼"} {r:+.1%}</span></div><div class="tick-name">{BANK_NAMES.get(b, "")}</div>'
-            f'<div class="tick-px">₹{prices[b].iloc[-1]:,.2f}</div>'
+            f'<div class="tick-px">₹{now_px[b]:,.2f}</div>'
             + (
                 f'<div class="mk-chg {"pos" if bq.loc[b, "pct"] >= 0 else "neg"}">Today {"▲" if bq.loc[b, "pct"] >= 0 else "▼"} '
                 f'{bq.loc[b, "pct"]:+.2%}</div>'
@@ -1760,6 +1787,32 @@ def page_home():
             f'<span>Max DD <b>{stats.loc[b, "Max drawdown"]:.0%}</b></span></div></div>',
             unsafe_allow_html=True,
         )
+
+    st.write("")
+    left, right = st.columns([2.3, 1], gap="medium")
+    live_px = prices.copy()
+    if fresh:
+        live_px.loc[pd.Timestamp(bq["date"].max()).normalize(), BANKS] = [now_px[b] for b in BANKS]
+    line = live_px / live_px.iloc[0] * 100
+    if "NIFTY 50" in BENCH_OPTS:
+        n50 = bench["NIFTY 50"].reindex(line.index).ffill().bfill()
+        line["NIFTY 50"] = n50 / n50.iloc[0] * 100
+    with left:
+        fig = go.Figure()
+        for b in line.columns:
+            fig.add_trace(go.Scatter(x=line.index, y=line[b], name=b, mode="lines",
+                                     line=dict(color=color_map.get(b, INK), width=2.4, dash=None if b in color_map else "dash")))
+        fig.update_layout(title=f"What ₹100 became over {'1 year' if years == 1 else f'{years} years'}", hovermode="x unified", yaxis_tickprefix="₹")
+        chart(fig, 430)
+    ends = line.ffill().iloc[-1]
+    lead, last_, wild = ends[BANKS].idxmax(), ends[BANKS].idxmin(), stats["Ann. volatility"].idxmax()
+    notes = [(lead, f"did best: ₹100 became ₹{ends[lead]:,.0f}."), (last_, f"did worst: ₹100 became ₹{ends[last_]:,.0f}."),
+             (wild, f"had the biggest swings, with {stats.loc[wild, 'Ann. volatility']:.0%} yearly volatility.")]
+    if "NIFTY 50" in ends:
+        won = int((ends[BANKS] > ends["NIFTY 50"]).sum())
+        notes.append((f"{won} of {len(BANKS)}", f"banks beat NIFTY 50, where ₹100 became ₹{ends['NIFTY 50']:,.0f}."))
+    right.markdown('<div class="note"><h3>Worth noticing</h3>'
+                   + "".join(f'<div class="note-row"><b>{a}</b>{t}</div>' for a, t in notes) + "</div>", unsafe_allow_html=True)
 
     st.write("")
     st.markdown(sec_title("Explore the analysis", "grid"), unsafe_allow_html=True)
@@ -1787,7 +1840,7 @@ def page_home():
             f"{len(an.STRATEGY_DEFAULTS)} strategies × {len(BANKS)} banks",
         ),
     ]
-    cols = st.columns(3, gap="large")
+    cols = st.columns(3, gap="medium")
     for col, (sec, title, desc, stat) in zip(cols, tiles):
         with col:
             with st.container(key=f"tile_{sec}"):
@@ -1823,7 +1876,7 @@ def page_folder(sec: str):
         unsafe_allow_html=True,
     )
     for row in range(0, len(items), 3):
-        cols = st.columns(3, gap="large")
+        cols = st.columns(3, gap="medium")
         for j, (col, (k, l, d)) in enumerate(zip(cols, items[row : row + 3])):
             with col:
                 with st.container(key=f"sub_{sec}_{k}"):
