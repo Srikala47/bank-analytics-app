@@ -991,6 +991,27 @@ section[data-testid="stSidebar"] { background: rgba(6, 22, 32, 0.80) !important;
 [data-testid="stMain"] [class*="st-key-tile_"] .stButton button p, [data-testid="stMain"] [class*="st-key-sub_"]:hover .stButton button p,
 [data-testid="stMain"] .st-key-bt_mix .stButton button p { color: #ffffff !important; }
 [data-testid="stSpinner"], [data-testid="stSpinner"] * { color: #dbe7f0 !important; }
+[data-testid="stMain"] [data-testid="stMetric"] [data-testid="stMarkdownContainer"] > p { color: #0b192c !important; }
+[data-testid="stMain"] [data-testid="stMetric"] [data-testid="stMetricLabel"] [data-testid="stMarkdownContainer"] > p { color: #475569 !important; }
+[data-testid="stMain"] [data-testid="stMetricDelta"] [data-testid="stMarkdownContainer"] > p { color: #334155 !important; }
+/* explanation cards */
+.xp { background: #ffffff; border: 1px solid #cbd7e2; border-radius: 22px; padding: 24px 28px; box-sizing: border-box; color: #1e293b; }
+.xp-t { display: flex; align-items: center; gap: 10px; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 1.12rem; color: #0b192c; margin-bottom: 14px; }
+.xp-t span { display: inline-flex; color: #0b7a7a; }
+.xp-g { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 40px; align-items: start; }
+.xp-g.one { grid-template-columns: 1fr; }
+.xp-p { max-width: 78ch; font-size: 0.98rem; line-height: 1.6; margin: 0 0 10px; color: #1e293b; }
+.xp-h { font-weight: 700; color: #0b192c; font-size: 0.98rem; margin: 0 0 8px; }
+.xp-k { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: start; padding: 8px 0; border-top: 1px solid #e6edf2; font-size: 0.94rem; line-height: 1.5; }
+.xp-k i { display: block; width: 30px; height: 14px; margin-top: 4px; border-radius: 3px; box-sizing: border-box; }
+.xp-k b, .xp-p b, .xp-n b { color: #0b192c; }
+.xp-c { background: #f1f6f7; border-radius: 16px; padding: 16px 20px 8px; }
+.xp-r { padding: 9px 0; border-top: 1px solid #d5e1e6; font-size: 0.93rem; line-height: 1.5; }
+.xp-c .xp-h + .xp-r { border-top: 0; padding-top: 0; }
+.xp-r .l { color: #475569; } .xp-r .w { color: #1e293b; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.xp-r .w b { color: #075e5e; white-space: nowrap; }
+.xp-n { margin-top: 16px; padding-top: 12px; border-top: 1px solid #e6edf2; font-size: 0.94rem; line-height: 1.55; color: #334155; max-width: 120ch; }
+@media (max-width: 1000px) { .xp-g { grid-template-columns: minmax(0, 1fr); } .xp-r .w b { white-space: normal; } .xp { padding: 20px 18px; } }
 [data-testid="stDateInput"] input { color: #0b192c !important; -webkit-text-fill-color: #0b192c !important; }
 [data-testid="stAlert"] { background: #ffffff; border-radius: 14px; }
 [data-testid="stMain"] [data-testid="stAlert"] [data-testid="stMarkdownContainer"] > p { color: #0b192c !important; }
@@ -1049,6 +1070,52 @@ def insight(title: str, bullets: list[str], how: str | None = None):
     if how:
         html += f'<div class="how"><span class="how-ic">{ico("info", 15)}</span><span><b>How to read it:</b> {how}</span></div>'
     st.markdown(html + "</div>", unsafe_allow_html=True)
+
+
+def key_line(color: str, dash: str = "solid") -> str:
+    return f"height:0;margin-top:11px;border-radius:0;border-top:3px {dash} {color}"
+
+
+def key_box(color: str) -> str:
+    return f"background:{color}"
+
+
+def explain(title: str, paras: list, calc: list = (), keys: list = (), note: str = "", keys_title: str = "How to read it"):
+    """Full-width card: what the picture shows on the left, the arithmetic behind it on the right.
+
+    calc is a list of (what, working); empty rows are skipped. keys is a list of (swatch css, name, meaning)."""
+    left = "".join(f'<p class="xp-p">{p}</p>' for p in paras if p)
+    key_html = "".join(f'<div class="xp-k"><i style="{sw}"></i><span><b>{n}:</b> {m}</span></div>' for sw, n, m in keys)
+    if key_html:
+        key_html = f'<div><div class="xp-h">{keys_title}</div>{key_html}</div>'
+    rows = "".join(f'<div class="xp-r"><div class="l">{c[0]}</div><div class="w">{c[1]}</div></div>' for c in calc if c)
+    calc_html = f'<div class="xp-c"><div class="xp-h">The calculation, with these numbers</div>{rows}</div>' if rows else ""
+    if key_html and calc_html:
+        body = f"<div>{left}{key_html}</div>{calc_html}"
+    else:
+        body = f"<div>{left}</div>{key_html}{calc_html}"
+    one = "" if key_html or calc_html else " one"
+    foot = f'<div class="xp-n">{note}</div>' if note else ""
+    st.markdown(f'<div class="xp"><div class="xp-t"><span>{ico("info", 20)}</span>{title}</div>'
+                f'<div class="xp-g{one}">{body}</div>{foot}</div>', unsafe_allow_html=True)
+
+
+def sharpe_work(growth: pd.Series, shown: float, lbl: str):
+    """Sharpe worked out from a growth curve. Returned only when it agrees with the figure on the page."""
+    r = growth.pct_change().dropna()
+    mu, sd = float(r.mean() * 252), float(r.std() * np.sqrt(252))
+    if not sd or not np.isfinite(shown) or abs((mu - rf) / sd - shown) > 0.02:
+        return None
+    return (lbl, f"(average return {mu:.1%} − risk-free {rf:.1%}) ÷ volatility {sd:.1%} = <b>{shown:.2f}</b>")
+
+
+def fall_work(growth: pd.Series, amount: float, lbl: str):
+    """Peak, trough and size of the deepest fall in a growth curve."""
+    low = (growth / growth.cummax() - 1).idxmin()
+    top = growth.loc[:low].idxmax()
+    a, b = float(growth.loc[top] * amount), float(growth.loc[low] * amount)
+    return (lbl, f"Peak {inr(a)} on {top:%d %b %Y}, low {inr(b)} on {low:%d %b %Y}. "
+                 f"{inr(b)} ÷ {inr(a)} − 1 = <b>{b / a - 1:.1%}</b>")
 
 
 def chart(fig, height=440):
@@ -2764,6 +2831,36 @@ def page_portfolio(v: str):
             legend=dict(orientation="h", y=-0.15),
         )
         chart(fig, 500)
+        end_ = b.iloc[-1]
+        explain(
+            "Forecast graph: what it is and how to read it",
+            [
+                "This is a <b>fan chart</b> from a <b>Monte Carlo simulation</b>. Nobody knows the future price, so the computer "
+                "plays out <b>5,000 possible futures</b> and the chart shows how widely they spread.",
+                "Left of the vertical line is what really happened. Right of it is simulated. The fan gets wider because "
+                "uncertainty builds up with every extra day.",
+            ],
+            [
+                ("One simulated day", ("Pick one past trading day at random and apply its return."
+                                       if method == "bootstrap" else "Draw a random return from a bell curve with the portfolio's average and volatility.")
+                 + f" Example: {inr(amt)} × (1 + 1.2%) = <b>{inr(amt * 1.012)}</b>"),
+                ("One simulated path", f"Repeat that for {h} trading days, each day building on the last. Example, second day −0.8%: "
+                                       f"{inr(amt * 1.012)} × (1 − 0.8%) = <b>{inr(amt * 1.012 * 0.992)}</b>"),
+                ("The fan", "Do 5,000 paths. On each date, sort the 5,000 values from low to high and mark the 5th, 25th, 50th, 75th and 95th percentiles."),
+                ("Median on the last day", f"{inr(end_['p50'])} ÷ {inr(amt)} − 1 = <b>{end_['p50'] / amt - 1:+.1%}</b>"),
+            ],
+            [
+                (key_line("#64748b"), "Grey line", f"the portfolio's real past, scaled so that today equals {inr(amt)}."),
+                (key_line("#94a3b8", "dotted"), "Dotted lines", f"the vertical one is today. The horizontal one is your {inr(amt)}; below it you have lost money."),
+                (key_line(TEAL), "Teal line", f"the median. Half the futures end above {inr(end_['p50'])}, half below."),
+                (key_box("rgba(14,148,148,0.40)"), "Dark band", f"the middle half of all futures: {inr(end_['p25'])} to {inr(end_['p75'])} at the end."),
+                (key_box("rgba(14,148,148,0.16)"), "Light band", f"9 out of 10 futures: {inr(end_['p5'])} to {inr(end_['p95'])}. 1 in 20 ends below it and 1 in 20 above it."),
+            ],
+            ("The forecast assumes that future days will behave like past days. If the past few years were unusually good, the teal line "
+             "will look too hopeful. Choose <b>Conservative (risk-free)</b> above to see the fan without that assumption.")
+            if drift == "historical" else
+            "This run assumes the portfolio only earns the risk-free rate on average, so the slope of the teal line is deliberately modest.",
+        )
 
         med, p5, p95 = (fc_res[k] * amt for k in ("median", "p5", "p95"))
         pl = fc_res["prob_loss"]
@@ -2790,6 +2887,8 @@ def page_portfolio(v: str):
                 go.Histogram(x=fc_res["terminal"] * amt, nbinsx=60, marker_color=TEAL, opacity=0.85, name="Simulated end values")
             )
             hf.add_vline(x=p5, line_dash="dash", line_color="#dc2626")
+            hf.add_annotation(x=p5, y=1, yref="paper", yanchor="bottom", xanchor="right", text="Bad case", showarrow=False, font=dict(size=12, color="#b91c1c"))
+            hf.add_annotation(x=med, y=1, yref="paper", yanchor="bottom", xanchor="left", text="Median", showarrow=False, font=dict(size=12, color="#3a489f"))
             hf.add_vline(x=amt, line_dash="dot", line_color="#64748b")
             hf.add_vline(x=med, line_dash="solid", line_color=INDIGO)
             hf.update_layout(title="Distribution of ending values", xaxis_title="₹", yaxis_title="Number of paths", showlegend=False)
@@ -2808,6 +2907,35 @@ def page_portfolio(v: str):
                 f'<th>Bad case</th><th>P(loss)</th></tr></thead><tbody>{rows}</tbody></table></div>',
                 unsafe_allow_html=True,
             )
+
+        ends = np.asarray(fc_res["terminal"], dtype=float) * amt
+        n_all, n_low, n_loss = len(ends), int((ends < p5).sum()), int((ends < amt).sum())
+        near = int(((ends >= amt) & (ends < amt * 1.1)).sum())
+        explain(
+            "Distribution of ending values: what it is and how to read it",
+            [
+                "This is a <b>histogram</b>. It takes only the <b>last day</b> of the forecast graph and counts where the "
+                f"{n_all:,} simulated paths finished.",
+                "Left to right is the final value of your money. The height of a bar is how many paths finished in that range, "
+                "so <b>taller means more likely</b>.",
+                f"The average ending value is {inr(ends.mean())} and the median is {inr(med)}."
+                + (" The average is higher because of the long tail on the right: a few paths do extremely well, "
+                   "while on the downside you cannot lose more than you put in." if ends.mean() > med else ""),
+            ],
+            [
+                ("Reading a range", f"{near:,} of {n_all:,} paths finished between {inr(amt)} and {inr(amt * 1.1)}: {near:,} ÷ {n_all:,} = <b>{near / n_all:.1%}</b>"),
+                ("Chance of a loss", f"{n_loss:,} paths finished below {inr(amt)}: {n_loss:,} ÷ {n_all:,} = <b>{n_loss / n_all:.1%}</b>"),
+                ("Bad case (5th percentile)", f"Sort all endings from low to high; 5% of {n_all:,} = {n_low:,} paths finish below <b>{inr(p5)}</b>"),
+                ("Value at Risk (95%)", f"{inr(amt)} − {inr(p5)} = <b>{inr(amt - p5)}</b>" if p5 < amt
+                 else "Even the bad case is above what you invested, so it is <b>zero</b>"),
+            ],
+            [
+                (key_box(TEAL), "Teal bars", "number of simulated paths that finished in that range."),
+                (key_line("#dc2626", "dashed"), "Red dashed line", f"the bad case, {inr(p5)}. Only 1 path in 20 finishes to the left of it."),
+                (key_line("#64748b", "dotted"), "Grey dotted line", f"your {inr(amt)}. Bars to the left are losses, bars to the right are gains."),
+                (key_line(INDIGO), "Blue line", f"the median, {inr(med)}. Half the paths finish on each side."),
+            ],
+        )
 
         var_amt = amt - p5
         insight(
@@ -3240,6 +3368,30 @@ def page_ardl(v: str):
                     ],
                     "The closer the teal line tracks the grey line, the better the in-sample fit.",
                 )
+                fd = fit[["Actual", "Fitted", "Residual"]].astype(float).dropna()
+                sse, sst = float((fd["Residual"] ** 2).sum()), float(((fd["Actual"] - fd["Actual"].mean()) ** 2).sum())
+                miss, last = fd["Residual"].abs().idxmax(), fd.index[-1]
+                unit = "%" if is_ret else ""
+                explain(
+                    "What is happening in this chart",
+                    [
+                        f"The grey line is what {dep} <b>actually</b> did each day. The teal line is what the ARDL model <b>says</b> it should have done, "
+                        f"using {dep}'s own past and the moves of {', '.join(exogs)}.",
+                        "Where the two overlap, the model got the day right. Where a grey spike sticks out past the teal one, "
+                        "something happened that the other banks do not explain, such as news about this bank alone.",
+                        f"The biggest miss was on {miss:%d %b %Y}: actual {fd.loc[miss, 'Actual']:.2f}{unit}, model {fd.loc[miss, 'Fitted']:.2f}{unit}.",
+                    ],
+                    [
+                        (f"Miss on the last day, {last:%d %b %Y}", f"actual {fd.loc[last, 'Actual']:.2f}{unit} − fitted {fd.loc[last, 'Fitted']:.2f}{unit} "
+                                                                  f"= <b>{fd.loc[last, 'Actual'] - fd.loc[last, 'Fitted']:+.2f}</b>"),
+                        ("R²: share of the movement explained", f"1 − (squared misses ÷ total squared movement) = 1 − ({sse:,.2f} ÷ {sst:,.2f}) = <b>{1 - sse / sst:.1%}</b>")
+                        if sst and abs(1 - sse / sst - out["r2"]) < 0.01 else None,
+                        ("RMSE: size of a typical miss", f"√(squared misses ÷ days) = √({sse:,.2f} ÷ {len(fd):,}) = <b>{rmse:.3f}</b>"
+                         + (" percentage points a day" if is_ret else "")),
+                    ],
+                    note="The model is allowed to see what the other banks did on the <b>same day</b>, so this shows how closely the banks move together. "
+                         "It is not a forecast of tomorrow.",
+                )
 
             elif v == "diag":
                 d = out["diag"]
@@ -3257,9 +3409,36 @@ def page_ardl(v: str):
                     "Is the model valid?",
                     [
                         f"Durbin-Watson = <b>{dw:.2f}</b> ({'✅ clean' if 1.5 < dw < 2.5 else '⚠️ check autocorrelation'}).",
-                        f"Ljung-Box (10) p = <b>{lb:.3f}</b> · Jarque-Bera p = <b>{jb:.3f}</b>.",
+                        f"Ljung-Box (10) p = <b>{lb:.3f}</b> ({'✅ no pattern left over' if lb > 0.05 else '⚠️ some pattern left over'}).",
+                        f"Jarque-Bera p = <b>{jb:.3f}</b> ({'✅ misses look normal' if jb > 0.05 else '⚠️ misses are not bell-shaped'}).",
                     ],
                     "Good residuals look like white noise without serial correlation.",
+                )
+                e = out["fit"]["Residual"].astype(float).dropna()
+                n_e, k_e, sd_e = len(e), len(out["coefs"]) - 1, float(e.std())
+                inside = int((e.abs() <= sd_e).sum())
+                sq, step = float((e ** 2).sum()), float((e.diff().dropna() ** 2).sum())
+                r2_, adj_ = float(out["r2"]), float(d.loc["Adj. R-squared", "Value"]) if "Adj. R-squared" in d.index else np.nan
+                adj_ok = np.isfinite(adj_) and abs(1 - (1 - r2_) * (n_e - 1) / (n_e - k_e - 1) - adj_) < 0.0006
+                explain(
+                    "What is happening on this page",
+                    [
+                        "A <b>residual</b> is the model's miss on one day: actual minus fitted. This page checks whether the misses are just random noise. "
+                        "If they are, the model has picked up everything that was there to find.",
+                        f"The chart counts the misses by size. Most sit close to zero, which is good. {inside:,} of {n_e:,} days "
+                        f"({inside / n_e:.0%}) missed by less than {sd_e:.2f}. The thin tails on both sides are the rare days with a big miss.",
+                        "<b>Durbin-Watson</b> asks whether today's miss is linked to yesterday's. <b>Ljung-Box</b> asks the same for the last 10 days. "
+                        "<b>Jarque-Bera</b> asks whether the misses follow a bell curve. <b>AIC</b> and <b>BIC</b> only matter when comparing two models: the lower one wins.",
+                    ],
+                    [
+                        ("Durbin-Watson", f"squared day-to-day changes in the miss ÷ squared misses = {step:,.1f} ÷ {sq:,.1f} = <b>{dw:.2f}</b>")
+                        if sq and abs(step / sq - dw) < 0.02 else None,
+                        ("Adjusted R²", f"1 − (1 − {r2_:.4f}) × ({n_e:,} − 1) ÷ ({n_e:,} − {k_e} − 1) = <b>{adj_:.4f}</b>, "
+                                        f"a small penalty for using {k_e} terms") if adj_ok else None,
+                        ("Shape of the misses", f"skew = {e.skew():.2f} and excess kurtosis = {e.kurt():.2f}. A perfect bell curve has <b>0 and 0</b>"),
+                    ],
+                    note=("The Jarque-Bera test fails here because of the days with very large moves. That is normal for daily share returns. "
+                          f"With {n_e:,} days the coefficients are still usable, but treat borderline p-values with care." if jb <= 0.05 else ""),
                 )
 
             else:
@@ -3407,6 +3586,36 @@ def page_algo(v: str):
             ],
             "▲ green = buy signal, ▼ red = sell signal.",
         )
+        now_in = float(pos.iloc[-1]) > 0
+        day = price.index[-1]
+        if strat == "SMA Crossover":
+            n1, n2 = params["short"], params["long"]
+            m1, m2 = float(price.iloc[-n1:].mean()), float(price.iloc[-n2:].mean())
+            what = [f"The dark line is the {bank} price. The two smoother lines are its average price over the last <b>{n1}</b> and <b>{n2}</b> days. "
+                    f"The {n1}-day line reacts quickly, the {n2}-day line slowly.",
+                    f"When the quick line rises above the slow one, the price is gaining strength and the strategy buys (green ▲). "
+                    "When it drops below, the strategy sells (red ▼) and waits in cash."]
+            work = [(f"{n1}-day average on {day:%d %b %Y}", f"sum of the last {n1} closing prices ÷ {n1} = {price.iloc[-n1:].sum():,.2f} ÷ {n1} = <b>₹{m1:,.2f}</b>"),
+                    (f"{n2}-day average on {day:%d %b %Y}", f"{price.iloc[-n2:].sum():,.2f} ÷ {n2} = <b>₹{m2:,.2f}</b>"),
+                    ("Signal", f"₹{m1:,.2f} is {'above' if m1 > m2 else 'below'} ₹{m2:,.2f}, so the rule says <b>{'hold the share' if m1 > m2 else 'stay in cash'}</b>")]
+        else:
+            what = {
+                "MACD": ["The top chart is the price. The lower chart shows the MACD line, which is a fast average of the price minus a slow one, and its own smoothed version called the signal line.",
+                         "MACD crossing above the signal line means momentum is improving, so the strategy buys (green ▲). Crossing below means it is fading, so it sells (red ▼)."],
+                "RSI Mean Reversion": ["The top chart is the price. The lower chart is the RSI, a score from 0 to 100 that compares recent gains with recent losses.",
+                                       f"Below {params.get('lower')} the share has fallen a lot and may bounce, so the strategy buys (green ▲). Above {params.get('upper')} it has risen a lot, so it sells (red ▼)."],
+            }.get(strat, ["The solid middle line is the average price. The dotted lines are bands placed a set number of standard deviations above and below it.",
+                          "A close below the lower band means the price is unusually low, so the strategy buys (green ▲). It sells (red ▼) when the price is back at the middle line."])
+            work = [(f"Readings on {day:%d %b %Y}", f"price ₹{price.iloc[-1]:,.2f}, " + ", ".join(f"{c} {ind[c].iloc[-1]:,.2f}" for c in ind.columns if pd.notna(ind[c].iloc[-1]))),
+                    ("Position now", f"<b>{'holding the share' if now_in else 'in cash'}</b>")]
+        explain(
+            "What is happening in this chart", what,
+            work + [("Strategy against holding", f"{s_tr:+.1%} − ({b_tr:+.1%}) = <b>{(s_tr - b_tr) * 100:+.1f} percentage points</b>")],
+            note=(("Why it can lag: this rule acts only after a move has started, so it buys a little late and sells a little late. "
+                   if strat in ("SMA Crossover", "MACD") else "Why it can lag: this rule sells soon after a bounce, so it misses the rest of a long rise. ")
+                  + "It also pays a cost on each trade and earns nothing while it waits in cash." if s_tr < b_tr else
+                  "The strategy came out ahead of holding. Time spent in cash during falls is the usual reason; the Drawdown page shows whether that happened here."),
+        )
 
     elif v == "equity":
         eq = pd.DataFrame({"Strategy": capital * bt["equity"], "Buy & Hold": capital * bt["bh"]})
@@ -3423,6 +3632,24 @@ def page_algo(v: str):
                 f"Buy-and-hold → <b>{inr(capital * bt['bh'].iloc[-1])}</b> ({b_tr:+.1%}).",
             ],
         )
+        e1, e2 = float(capital * bt["equity"].iloc[-1]), float(capital * bt["bh"].iloc[-1])
+        n_end = float(eq["NIFTY 50"].dropna().iloc[-1]) if "NIFTY 50" in eq else None
+        top_day = bt["equity"].idxmax()
+        explain(
+            "What is happening in this chart",
+            [
+                f"All lines start with the same {inr(capital)}, so you can compare them directly. The teal line follows the strategy. "
+                f"The blue line simply buys {bank} on day one and keeps it." + (" The black line puts the same money in the NIFTY 50." if n_end else ""),
+                "Where the teal line is <b>flat</b>, the strategy has sold and is sitting in cash. It misses the falls then, but also the rises.",
+                f"The strategy was at its highest on {top_day:%d %b %Y}, at {inr(capital * bt['equity'].max())}, and finished at {inr(e1)}.",
+            ],
+            [
+                ("Strategy", f"{inr(e1)} ÷ {inr(capital)} − 1 = <b>{e1 / capital - 1:+.1%}</b>"),
+                ("Buy and hold", f"{inr(e2)} ÷ {inr(capital)} − 1 = <b>{e2 / capital - 1:+.1%}</b>"),
+                ("NIFTY 50", f"{inr(n_end)} ÷ {inr(capital)} − 1 = <b>{n_end / capital - 1:+.1%}</b>") if n_end else None,
+                ("Difference in rupees", f"{inr(e1)} − {inr(e2)} = <b>{'−' if e1 < e2 else '+'}{inr(abs(e1 - e2))}</b> for the strategy against holding"),
+            ],
+        )
 
     elif v == "drawdown":
         ddf = pd.DataFrame({"Strategy": an.drawdown_series(bt["equity"]), "Buy & Hold": an.drawdown_series(bt["bh"])})
@@ -3431,6 +3658,22 @@ def page_algo(v: str):
         chart(fig, 440)
         sd, bd = mt.loc["Max drawdown", "Strategy"], mt.loc["Max drawdown", "Buy & Hold"]
         insight("Downside protection", [f"Worst fall — strategy: <b>{sd:.1%}</b>, buy-and-hold: <b>{bd:.1%}</b>."])
+        now_s, now_b = float(ddf["Strategy"].iloc[-1]), float(ddf["Buy & Hold"].iloc[-1])
+        explain(
+            "What is happening in this chart",
+            [
+                "Drawdown is <b>how far the money is below its own highest point so far</b>. 0% means it is at a new high. −40% means it has lost 40% from its best day.",
+                "The line drops when the value falls and climbs back to 0% only when the old high is reached again. A flat teal stretch means the strategy is in cash, so nothing changes.",
+                f"On the last day the strategy is {abs(now_s):.1%} below its high and buy-and-hold is {abs(now_b):.1%} below.",
+            ],
+            [
+                fall_work(bt["equity"], capital, "Strategy, worst fall"),
+                fall_work(bt["bh"], capital, "Buy and hold, worst fall"),
+                ("Gain needed to recover the strategy's worst fall", f"1 ÷ (1 − {abs(sd):.1%}) − 1 = <b>{1 / (1 + sd) - 1:+.0%}</b>") if -1 < sd < 0 else None,
+            ],
+            note=("Selling on signals did not protect the money here: the strategy's worst fall was as deep as holding, or deeper." if sd <= bd + 0.005 else
+                  f"The strategy softened the worst fall by {(sd - bd) * 100:.1f} percentage points."),
+        )
 
     elif v == "metrics":
         disp = mt.copy().astype(object)
@@ -3464,6 +3707,30 @@ def page_algo(v: str):
             ],
             "Compare return and drawdown together: a lower return can still be a fair deal if the falls were much smaller.",
         )
+        n_d = len(price)
+        g_ = lambda r, c="Strategy": float(mt.loc[r, c]) if r in mt.index and pd.notna(mt.loc[r, c]) else np.nan
+        n_tr, wr, tim, vol_ = int(g_("Trades")), g_("Win rate"), g_("Time in market"), g_("Ann. volatility")
+        r_day = float(bt["equity"].pct_change().dropna().std())
+        explain(
+            "What is happening in this table",
+            [
+                "The table scores the strategy and buy-and-hold on the same things, so you can compare the two columns row by row.",
+                "<b>Total return</b> is the whole gain. <b>CAGR</b> turns it into a steady yearly rate. <b>Volatility</b> is how much the value swings. "
+                "<b>Sharpe</b> is the return earned above a risk-free deposit for each unit of swing: below 0 means a deposit would have done better, and above 1 is good.",
+                "<b>Max drawdown</b> is the worst fall from a high. <b>Win rate</b> is the share of trades that made money. <b>Time in market</b> is the share of days the strategy held the share.",
+            ],
+            [
+                ("Total return", f"{inr(capital * bt['equity'].iloc[-1])} ÷ {inr(capital)} − 1 = <b>{s_tr:.2%}</b>"),
+                ("CAGR", f"(1 + {s_tr:.4f}) to the power (252 ÷ {n_d:,} days) − 1 = <b>{g_('CAGR'):.2%}</b> a year")
+                if abs((1 + s_tr) ** (252 / n_d) - 1 - g_("CAGR")) < 0.0006 else None,
+                ("Volatility", f"daily swing {r_day:.2%} × √252 = <b>{vol_:.1%}</b>") if abs(r_day * np.sqrt(252) - vol_) < 0.003 else None,
+                sharpe_work(bt["equity"], g_("Sharpe"), "Sharpe, strategy"),
+                sharpe_work(bt["bh"], g_("Sharpe", "Buy & Hold"), "Sharpe, buy and hold"),
+                ("Win rate", f"{round(wr * n_tr)} winning trades ÷ {n_tr} trades = <b>{wr:.1%}</b>")
+                if n_tr and np.isfinite(wr) and abs(round(wr * n_tr) / n_tr - wr) < 0.0006 else None,
+                ("Time in market", f"about {round(tim * n_d):,} of {n_d:,} days = <b>{tim:.1%}</b>") if np.isfinite(tim) else None,
+            ],
+        )
 
     elif v == "trades":
         if len(trades):
@@ -3484,6 +3751,31 @@ def page_algo(v: str):
                 f"trades_{bank}_{strat.replace(' ', '_')}.csv",
                 "text/csv",
                 icon=":material/download:",
+            )
+            hit = tr_ret.idxmax()
+            t1 = trades.loc[hit]
+            raw = float(t1["Exit ₹"]) / float(t1["Entry ₹"]) - 1
+            day_txt = lambda x: x if isinstance(x, str) else f"{pd.Timestamp(x):%d %b %Y}"
+            gap_, won = raw - float(t1["Return"]), tr_ret[tr_ret > 0]
+            chain = float((1 + tr_ret).prod() - 1)
+            explain(
+                "What is happening in this table",
+                [
+                    "Each row is one complete trade: the day it bought, the price it paid, the day it sold, the price it got and how long it held.",
+                    "The row number starts at 0, so the last row is one less than the number of trades. "
+                    "<b>Open</b> means the share has not been sold yet, so the latest price is used.",
+                    f"{len(won)} of {len(tr_ret)} trades made money." + (" A low share like this is common for rules that follow a trend: many small losses, partly or fully paid for by a few large wins."
+                                                                       if len(won) * 2 < len(tr_ret) and strat in ("SMA Crossover", "MACD") else ""),
+                ],
+                [
+                    (f"Best trade, bought {day_txt(t1['Entry date'])}", f"₹{float(t1['Exit ₹']):,.2f} ÷ ₹{float(t1['Entry ₹']):,.2f} − 1 = {raw:+.1%}"
+                     + (f", less {gap_:.2%} trading cost = <b>{t1['Return']:+.1%}</b>" if 0.0001 < gap_ < 0.02 else f", logged as <b>{t1['Return']:+.1%}</b>")),
+                    ("Average trade", f"sum of all returns {tr_ret.sum():+.1%} ÷ {len(tr_ret)} trades = <b>{tr_ret.mean():+.1%}</b>"),
+                    ("All trades one after another", f"multiply (1 + return) for all {len(tr_ret)} trades, then subtract 1 = <b>{chain:+.1%}</b>")
+                    if abs(chain - s_tr) < 0.02 else None,
+                ],
+                note=(f"The average trade is positive ({tr_ret.mean():+.1%}), yet the total is only {s_tr:+.1%}. The best trade of {tr_ret.max():+.1%} lifts the average, "
+                      "but losses compound: losing 10% and then gaining 10% still leaves you 1% down.") if tr_ret.mean() > 0 and s_tr < tr_ret.sum() else "",
             )
         else:
             st.info("No trades were triggered with these settings.")
@@ -3506,21 +3798,55 @@ def page_algo(v: str):
             "Green is above zero and red is below; stronger colour means a bigger number. "
             "The best of many combinations is partly luck, so don't read it as a forecast.",
         )
+        hold = piv.loc["Buy & Hold"]
+        bank_t = top[1]
+        meaning = {
+            "Total return": "the whole gain or loss from the first day to the last",
+            "Sharpe": "the return above a risk-free deposit for each unit of swing",
+            "Max drawdown": "the deepest fall from a high, so the number closest to zero is best",
+            "CAGR": "the steady yearly growth rate that gives the same final amount",
+        }[metric]
+        p_a, p_b = float(prices[bank_t].iloc[0]), float(prices[bank_t].iloc[-1])
+        explain(
+            "What is happening in this table",
+            [
+                f"Each row is a trading rule and each column is a bank. The app tests every rule on every bank and fills in the <b>{metric.lower()}</b>: {meaning}.",
+                "Look down one column to see which rule suited that bank. The top row, <b>Buy &amp; Hold</b>, is the one to beat, because it needs no work at all.",
+                "Every rule uses its standard settings here, so moving the sliders in Strategy settings changes the other pages but not this table.",
+            ],
+            [
+                (f"Buy and hold, {bank_t}", f"last price ₹{p_b:,.2f} ÷ first price ₹{p_a:,.2f} − 1 = <b>{p_b / p_a - 1:+.1%}</b>")
+                if metric == "Total return" and abs(p_b / p_a - 1 - hold[bank_t]) < 0.01 else None,
+            ] + [
+                (b_, f"best rule {rules[b_].idxmax()} {show_v(rules[b_].max())} against holding {show_v(hold[b_])}: <b>{'beats it' if rules[b_].max() > hold[b_] else 'does not beat it'}</b>")
+                for b_ in piv.columns if rules[b_].notna().any()
+            ],
+        )
 
     elif v == "heatmap":
         grid = c_grid(price, cost, rf, years)
-        fig = px.imshow(
-            grid.astype(float),
-            text_auto=".2f",
-            color_continuous_scale="Teal",
-            aspect="auto",
-            title=f"{bank}: Sharpe ratio for each SMA pair",
-            labels=dict(color="Sharpe"),
-        )
-        chart(fig, 500)
         cells = grid.astype(float).stack().dropna()
         if len(cells):
-            bs, bl = sorted(cells.idxmax())
+            HEAT = ("#C2413B", "#F2BE42", "#0B7F73")  # weakest, middle, strongest third
+            lo_, hi_ = cells.quantile([1 / 3, 2 / 3])
+            val = grid.to_numpy(dtype=float)
+            band_ = np.where(np.isnan(val), np.nan, (val > lo_).astype(float) + (val > hi_))
+            third = lambda k: cells[(cells <= lo_) if k == 0 else (cells > hi_) if k == 2 else (cells > lo_) & (cells <= hi_)]
+            rng = [f"{third(k).min():.2f} to {third(k).max():.2f}" if len(third(k)) else "none" for k in range(3)]
+            names = ["Weakest third", "Middle third", "Strongest third"]
+            fig = go.Figure(go.Heatmap(
+                z=band_, x=list(grid.columns), y=list(grid.index), zmin=-0.5, zmax=2.5, xgap=2, ygap=2,
+                colorscale=[[0, HEAT[0]], [1 / 3, HEAT[0]], [1 / 3, HEAT[1]], [2 / 3, HEAT[1]], [2 / 3, HEAT[2]], [1, HEAT[2]]],
+                text=[["" if np.isnan(c) else f"{c:.2f}" for c in row] for row in val], texttemplate="%{text}", textfont=dict(size=13),
+                hovertemplate="Short average: %{y} days<br>Long average: %{x} days<br>Sharpe: %{text}<extra></extra>", hoverongaps=False,
+                colorbar=dict(title="Sharpe", tickvals=[0, 1, 2], ticktext=[f"<b>{n}</b><br>{r}" for n, r in zip(names, rng)], ticks="", thickness=18, len=0.7),
+            ))
+            fig.update_layout(title=f"{bank}: Sharpe ratio for each SMA pair")
+            fig.update_xaxes(title="Long average (days)", tickvals=list(grid.columns))
+            fig.update_yaxes(title="Short average (days)", tickvals=list(grid.index), autorange="reversed")
+            chart(fig, 500)
+            best_s, best_l = cells.idxmax()
+            bs, bl = sorted((best_s, best_l))
             insight(
                 "Which settings worked best?",
                 [
@@ -3528,7 +3854,32 @@ def page_algo(v: str):
                     f"Across all pairs the Sharpe ran from {cells.min():.2f} to {cells.max():.2f}, "
                     f"and <b>{(cells > 0).mean():.0%}</b> of pairs were above zero.",
                 ],
-                "Look for a broad dark patch. A single dark cell surrounded by pale ones is probably a fluke.",
+                "Look for a large block of green. One green cell surrounded by red is probably a fluke.",
+            )
+            pos_b, _ = an.generate_signals(price, "SMA Crossover", {"short": int(bs), "long": int(bl)})
+            bt_b = an.backtest(price, pos_b, cost, rf)
+            explain(
+                "What is happening in this heat map",
+                [
+                    "The SMA strategy needs two numbers: a short average and a long average. This page tries <b>every pair</b> to see whether the result depends on which you pick.",
+                    "Pick a row (short average) and a column (long average). The cell where they meet is the <b>Sharpe ratio</b> of trading with that pair: "
+                    "the return above a risk-free deposit for each unit of swing.",
+                    "Empty cells are pairs that were skipped, because the short average must be shorter than the long one.",
+                ],
+                [
+                    ("How many tests", f"{grid.shape[0]} short × {grid.shape[1]} long = {grid.size} pairs, less {grid.size - len(cells)} skipped = <b>{len(cells)} full backtests</b>"),
+                    sharpe_work(bt_b["equity"], float(cells.max()), f"Best cell, {bs} and {bl} days"),
+                    ("How the colours are set", f"sort all {len(cells)} Sharpe ratios and cut the list into three equal groups, at <b>{lo_:.2f}</b> and <b>{hi_:.2f}</b>"),
+                ],
+                [
+                    (key_box(HEAT[2]), "Green", f"strongest third of pairs, Sharpe {rng[2]}."),
+                    (key_box(HEAT[1]), "Yellow", f"middle third, Sharpe {rng[1]}."),
+                    (key_box(HEAT[0]), "Red", f"weakest third, Sharpe {rng[0]}."),
+                ],
+                ("<b>Take care:</b> the colours rank the pairs against each other. In this window some green cells are still below zero, so even those pairs did worse than a risk-free deposit."
+                 if len(third(2)) and third(2).min() < 0 else
+                 "The colours rank the pairs against each other. Red only means weaker than the other pairs here. A pair did worse than a risk-free deposit when its number is below zero."),
+                keys_title="What the three colours mean",
             )
 
 
@@ -3599,6 +3950,31 @@ def page_compare(v: str):
             ],
             "Large shifts mean the optimiser is sensitive to the period you feed it.",
         )
+        def solo(k):
+            mu_, sd_ = pw[k]["mu"], np.sqrt(np.diag(pw[k]["cov"]))
+            return (mu_ - rf) / sd_, mu_, pd.Series(sd_, index=mu_.index)
+        work, neg = [], []
+        for k in (k1, k5):
+            sh_, mu_, sd_ = solo(k)
+            b_ = sh_.idxmax()
+            work.append((f"{k}: Sharpe of each bank on its own", ", ".join(f"{i} {x:.2f}" for i, x in sh_.items())))
+            work.append((f"{k}: highest, {b_}", f"(return {mu_[b_]:.1%} − risk-free {rf:.1%}) ÷ volatility {sd_[b_]:.1%} = <b>{sh_[b_]:.2f}</b>"))
+            if sh_.max() < 0:
+                neg.append(k.lower())
+        parts = " + ".join(f"{x:.0%}" for x in shift)
+        explain(
+            "What is happening on this page",
+            [
+                "The table shows how to split ₹100 between the banks in three ways. <b>Max Sharpe</b> aims for the most return per unit of risk. "
+                "<b>Min Variance</b> aims for the smallest swings. <b>Equal Weight</b> gives every bank the same share.",
+                "The chart shows only the Max Sharpe split, once using the last year of prices and once using five years. "
+                "If the bars for the two windows differ a lot, the \"best\" portfolio depends on the period you look at.",
+                "A bar of 100% means the calculation put everything in one bank. That is the best answer on past data, but it has no diversification.",
+            ],
+            work + [("Money that changes banks", f"half of the total change = ({parts}) ÷ 2 = <b>{shift.sum() / 2:.0%}</b>")],
+            note=(f"Over {' and '.join(neg)}, every bank has a negative Sharpe, so none of them beat a risk-free deposit. Max Sharpe then picks the least bad bank, not a good one."
+                  if neg else ""),
+        )
 
     elif v == "ardl":
         rows = []
@@ -3609,7 +3985,7 @@ def page_compare(v: str):
                     try:
                         o = c_ardl(an.log_returns(df) * 100, dep_b, ex, 3, 3, "aic")
                         nsig = int(((o["coefs"]["p-value"] < 0.05) & (o["coefs"].index != "const")).sum())
-                        rows.append({"Dependent": dep_b, "Window": k, "ARDL order": str(o["order"]), "R²": o["r2"], "AIC": o["aic"], "Significant terms": nsig})
+                        rows.append({"Dependent": dep_b, "Window": k, "ARDL order": "(" + ", ".join(str(int(x)) for x in o["order"]) + ")", "R²": o["r2"], "AIC": o["aic"], "Significant terms": nsig})
                     except Exception as e:
                         rows.append({"Dependent": dep_b, "Window": k, "ARDL order": f"error: {e}"})
         ac = pd.DataFrame(rows)
@@ -3630,6 +4006,30 @@ def page_compare(v: str):
                     f"<b>{hi['R²']:.0%}</b> of its daily moves.",
                 ],
                 "R² runs from 0 to 1. AIC should only be compared between models fitted on the same window.",
+            )
+            low = r2.loc[r2["R²"].idxmin()]
+            ex = tuple(b for b in BANKS if b != hi["Dependent"])[:MAX_ARDL_X]
+            o = c_ardl(an.log_returns(data_by_period[hi["Window"]]) * 100, hi["Dependent"], ex, 3, 3, "aic")
+            lag_w = lambda x, own: ("not used" if own else "same day only") if x == 0 else ("" if own else "same day and ") + ("previous day" if x == 1 else f"previous {x} days")
+            ords = [int(x) for x in o["order"]]
+            decode = "; ".join([f"{ords[0]} = own past, {lag_w(ords[0], True)}"] + [f"{x} = {b_}, {lag_w(x, False)}" for b_, x in zip(ex, ords[1:])])
+            f_ = o["fit"].astype(float).dropna()
+            sse, sst = float((f_["Residual"] ** 2).sum()), float(((f_["Actual"] - f_["Actual"].mean()) ** 2).sum())
+            explain(
+                "What is happening on this page",
+                [
+                    "Each row is one ARDL model. It tries to explain a bank's daily return from that bank's own past returns and from the returns of the other banks. "
+                    "The app fits it once on 1 year and once on 5 years of data.",
+                    "The bars show <b>R²</b>, the share of the daily ups and downs the model explains. Taller means the bank moves more closely with the others.",
+                    f"<b>{low['Dependent']}</b> over {low['Window'].lower()} is the lowest at {low['R²']:.0%}, so {1 - low['R²']:.0%} of its moves come from something these banks do not explain.",
+                    "<b>Significant terms</b> counts how many parts of the model have a p-value below 0.05, so are unlikely to be there by chance.",
+                ],
+                [
+                    (f"Reading the order of {hi['Dependent']}, {hi['Window'].lower()}: {hi['ARDL order']}", decode),
+                    (f"R² of {hi['Dependent']}, {hi['Window'].lower()}", f"1 − (squared misses ÷ total squared movement) = 1 − ({sse:,.1f} ÷ {sst:,.1f}) = <b>{1 - sse / sst:.2f}</b>")
+                    if sst and abs(1 - sse / sst - hi["R²"]) < 0.01 else None,
+                    ("How the order is chosen", "the app fits many lag combinations and keeps the one with the <b>lowest AIC</b>. AIC rewards a close fit and penalises extra terms"),
+                ],
             )
 
     elif v == "trading":
@@ -3653,6 +4053,26 @@ def page_compare(v: str):
             ],
             "Total return over the whole window, after 15 bps cost per trade. The two tables cover different lengths of time, "
             "so compare each strategy with Buy & Hold in its own table.",
+        )
+        work, plus = [], {}
+        for k, t in tables.items():
+            hold, rules_ = t.loc["Buy & Hold"], t.drop(index="Buy & Hold")
+            plus[k] = int((rules_.max() > 0).sum())
+            b_ = (rules_.max() - hold).idxmax()
+            p_a, p_b = float(data_by_period[k][b_].iloc[0]), float(data_by_period[k][b_].iloc[-1])
+            if abs(p_b / p_a - 1 - hold[b_]) < 0.01:
+                work.append((f"{k}: holding {b_}", f"₹{p_b:,.2f} ÷ ₹{p_a:,.2f} − 1 = <b>{p_b / p_a - 1:+.1%}</b>"))
+            work.append((f"{k}: best rule on {b_}", f"{rules_[b_].idxmax()} {rules_[b_].max():+.1%} − holding ({hold[b_]:+.1%}) = <b>{(rules_[b_].max() - hold[b_]) * 100:+.1f} percentage points</b>"))
+        explain(
+            "What is happening on this page",
+            [
+                "Both tables show the same thing: the total return of each trading rule on each bank. The left one covers the last year, the right one the last five years.",
+                "Green is a gain and red is a loss. A darker shade is a bigger move, measured within its own table, so do not compare shades between the two.",
+                "Compare each number with the <b>Buy &amp; Hold</b> row above it. Beating that row does not always mean making money. "
+                + " ".join(f"Over {k.lower()}, {beat[k]} of {len(BANKS)} banks had a rule that beat holding, and {n} had a rule with a gain." for k, n in plus.items()),
+            ],
+            work,
+            note="Rules that can move to cash tend to look good when prices fall, because they skip part of the fall. When prices rise for years, the same habit makes them miss much of the gain.",
         )
 
 
