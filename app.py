@@ -21,7 +21,7 @@ import streamlit as st
 import analytics as an
 
 st.set_page_config(
-    page_title="Finlytix",
+    page_title="FINLYTIX",
     page_icon="🏦",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -59,7 +59,7 @@ BANK_UNIVERSE = {
 DEFAULT_BANKS = ["Central Bank of India", "Indian Overseas Bank", "Canara Bank", "UCO Bank"]
 MIN_BANKS, MAX_BANKS = 2, 8  # correlation and portfolios need two; charts have eight distinct colours
 MAX_ARDL_X = 3  # each extra variable multiplies the number of lag combinations to test
-APP_TITLE = "Finlytix"
+APP_TITLE = "FINLYTIX"
 APP_TAGLINE = "PSU bank analytics"
 PERIODS = {"1 Year": 1, "5 Years": 5}
 BUNDLED = Path(__file__).parent / "data" / "prices_5y.csv"
@@ -619,7 +619,7 @@ section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"]:not(:has(> 
 section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding-top: 0 !important; }
 section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: 0.3rem !important; }
 section[data-testid="stSidebar"] .stButton button > div,
-section[data-testid="stSidebar"] .stButton button > span { width: 100%; justify-content: flex-start !important; text-align: left; }
+section[data-testid="stSidebar"] .stButton button > span:has(p) { width: 100%; justify-content: flex-start !important; text-align: left; }
 section[data-testid="stSidebar"] .stButton button p { text-align: left; }
 section[data-testid="stSidebar"] [data-testid="stRadio"], section[data-testid="stSidebar"] [role="radiogroup"] { width: 100%; }
 section[data-testid="stSidebar"] .sb-label { margin: 12px 0 2px 6px; }
@@ -804,23 +804,31 @@ section[data-testid="stSidebar"] .sb-label { margin: 12px 0 2px 6px; }
 [data-testid="stMain"] [class*="st-key-tile_"] .stButton button:hover {
   background: linear-gradient(135deg, #006d72, #2f3a78) !important; border-color: transparent !important; }
 [data-testid="stMain"] .stButton button [data-testid="stIconMaterial"] { transition: transform 0.18s ease; }
-[data-testid="stMain"] .stButton button:hover [data-testid="stIconMaterial"] { transform: translateX(4px); }
-[data-testid="stMain"] [class*="st-key-prev"] .stButton button:hover [data-testid="stIconMaterial"] { transform: translateX(-4px); }
+[data-testid="stMain"] .stButton button:hover [data-testid="stIconMaterial"], [data-testid="stMain"] .stDownloadButton button:hover [data-testid="stIconMaterial"] {
+  transform: translateX(3px) rotate(-14deg) scale(1.18); }
+/* Home tiles: the section icon tilts and fills, as on the folder cards */
+[class*="st-key-tile_"]:hover .sub-ic { background: linear-gradient(135deg, #00A3A3, #3C488F); color: #ffffff; border-color: transparent;
+  transform: rotate(-6deg) scale(1.06); box-shadow: 0 8px 18px rgba(0, 163, 163, .3); }
+section[data-testid="stSidebar"] .stButton button [data-testid="stIconMaterial"] { transition: transform 0.18s ease; }
+section[data-testid="stSidebar"] .stButton button:hover [data-testid="stIconMaterial"] { transform: rotate(-10deg) scale(1.12); }
+[data-testid="stMain"] [class*="st-key-prev"] .stButton button:hover [data-testid="stIconMaterial"] { transform: translateX(-3px) rotate(14deg) scale(1.18); }
 section[data-testid="stSidebar"] .stButton button:hover { transform: translateX(4px); }
-@media (prefers-reduced-motion: reduce) { .stApp button:hover, .stApp button:hover * { transform: none !important; } }
+@media (prefers-reduced-motion: reduce) { .stApp button:hover, .stApp button:hover *, .stApp .sub-ic { transform: none !important; } }
 
 /* ---------- Animated name: the two i's are candlesticks ---------- */
-.fx { --up: #4ade80; --down: #f87171; display: inline-flex; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800;
-  letter-spacing: -0.03em; line-height: 1.2; white-space: nowrap; }
-.fx i { position: relative; width: 0.24em; height: 1.2em; margin: 0 0.06em; --c: var(--up); --d: 0.3s; }
+.fx { --up: #4ade80; --down: #ff2b24; display: inline-flex; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800;
+  letter-spacing: 0.01em; line-height: 1.2; white-space: nowrap; }
+.fx i { position: relative; width: 0.24em; height: 1.2em; margin: 0 0.09em 0 0.07em; --c: var(--up); --d: 0.3s; }
 .fx i.dn { --c: var(--down); --d: 0.75s; }
 .fx i::before, .fx i::after { content: ""; position: absolute; background: var(--c); transform-origin: bottom;
   animation: fxGrow 0.6s cubic-bezier(.2,.7,.2,1) backwards; }
-.fx i::before { left: 50%; width: 0.06em; margin-left: -0.03em; top: 0.14em; bottom: 0.12em; animation-delay: var(--d); }
-.fx i::after { left: 0; right: 0; top: 0.4em; bottom: 0.24em; border-radius: 0.06em; animation-delay: calc(var(--d) + 0.25s); }
+.fx i::before { left: 50%; width: 0.06em; margin-left: -0.03em; top: 0.08em; bottom: 0.12em; animation-delay: var(--d); }
+.fx i::after { left: 0; right: 0; top: 0.25em; bottom: 0.28em; border-radius: 0.06em; animation-delay: calc(var(--d) + 0.25s); }
 @keyframes fxGrow { from { transform: scaleY(0); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .fx i::before, .fx i::after { animation: none !important; } }
-.st-key-bt_hero .fx { font-size: 1.45em; --down: #ffaaaa; }
+.st-key-bt_hero .fx { font-size: 1.32em; }
+.st-key-bt_hero .fx i::before { background: #ffffff; }
+.st-key-bt_hero .fx i::after { box-shadow: 0 0 0 0.035em #ffffff; }
 
 /* ---------- Dropdown tags and help icons ---------- */
 .stApp span[data-baseweb="tag"] { background: #d7ecec !important; border-radius: 8px !important; }
@@ -1342,7 +1350,7 @@ NAV_ICONS = {
 }
 def brand() -> str:
     """The name with its two i's drawn as a green and a red candle. Screen readers just hear the name."""
-    return f'<span class="fx" role="img" aria-label="{APP_TITLE}">F<i></i>nlyt<i class="dn"></i>x</span>'
+    return f'<span class="fx" role="img" aria-label="Finlytix">F<i></i>NLYT<i class="dn"></i>X</span>'
 
 
 LOGO_SVG = (
