@@ -632,6 +632,39 @@ section.main .stButton button,
 [data-testid="stMultiSelect"] [data-baseweb="select"] div {
   background-color: transparent !important; color: #0b192c !important; -webkit-text-fill-color: #0b192c !important;
 }
+/* ---------- Graphics: icons, illustrations, motion ---------- */
+.ic { display:inline-block; vertical-align:middle; flex:0 0 auto; }
+.sec-ic { width:32px; height:32px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center;
+  background:linear-gradient(135deg,#00A3A3,#3C488F); color:#ffffff; box-shadow:0 6px 14px rgba(0,163,163,.25); }
+.sec-ic .ic { stroke:#ffffff; }
+.sub-ic { width:46px; height:46px; border-radius:14px; display:inline-flex; align-items:center; justify-content:center;
+  background:linear-gradient(135deg,#e6f5f5,#e8ebf7); color:#008080; border:1px solid #cdeaea;
+  transition:all .18s ease; }
+[class*="st-key-sub_"]:hover .sub-ic { background:linear-gradient(135deg,#00A3A3,#3C488F); color:#ffffff;
+  border-color:transparent; transform:rotate(-6deg) scale(1.06); box-shadow:0 8px 18px rgba(0,163,163,.3); }
+.tile-art { display:block; width:100%; height:86px; margin:-4px 0 8px; }
+.insight .ttl { display:flex; align-items:center; gap:10px; }
+.ins-ic { width:30px; height:30px; border-radius:9px; display:inline-flex; align-items:center; justify-content:center;
+  background:#fef3c7; color:#b45309; flex:0 0 30px; }
+.insight .how { display:flex; gap:8px; align-items:flex-start; }
+.how-ic { color:#00A3A3; margin-top:2px; flex:0 0 auto; }
+[data-testid="stMain"] .stButton button [data-testid="stIconMaterial"],
+[data-testid="stMain"] .stDownloadButton button [data-testid="stIconMaterial"] { color:#00A3A3 !important; font-size:1.15rem; }
+[data-testid="stMain"] button[kind="primary"] [data-testid="stIconMaterial"],
+[data-testid="stMain"] button[data-testid="stBaseButton-primary"] [data-testid="stIconMaterial"],
+[class*="st-key-tile_"] .stButton button [data-testid="stIconMaterial"],
+[class*="st-key-sub_"]:hover .stButton button [data-testid="stIconMaterial"] { color:#ffffff !important; }
+[class*="st-key-quick_"] .stButton button { min-height:58px; justify-content:flex-start !important; padding-left:18px !important; }
+[class*="st-key-quick_"] .stButton button [data-testid="stIconMaterial"] { background:#e6f5f5; border-radius:9px; padding:5px; }
+@keyframes fadeUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+.tick, .insight, .pfc, .fc-card, .mv-card, .nw, .mk-idx, .guide, .co-head, .matrix-wrap, .alloc,
+[data-testid="stPlotlyChart"], [data-testid="stDataFrame"], [class*="st-key-sub_"], [class*="st-key-tile_"] {
+  animation:fadeUp .5s cubic-bezier(.2,.7,.2,1) backwards; }
+[data-testid="stPlotlyChart"] { animation-delay:.05s; } .insight { animation-delay:.12s; }
+@media (prefers-reduced-motion: reduce) {
+  .tick, .insight, .pfc, .fc-card, .mv-card, .nw, .mk-idx, .guide, .co-head, .matrix-wrap, .alloc,
+  [data-testid="stPlotlyChart"], [data-testid="stDataFrame"], [class*="st-key-sub_"], [class*="st-key-tile_"] { animation:none; }
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -661,10 +694,10 @@ def style(df: pd.DataFrame, pct_cols=(), num_cols=(), money_cols=()):
 
 
 def insight(title: str, bullets: list[str], how: str | None = None):
-    html = f'<div class="insight"><div class="ttl">{title}</div><ul>'
+    html = f'<div class="insight"><div class="ttl"><span class="ins-ic">{ico("bulb", 18)}</span>{title}</div><ul>'
     html += "".join(f"<li>{b}</li>" for b in bullets if b) + "</ul>"
     if how:
-        html += f'<div class="how"><b>How to read it:</b> {how}</div>'
+        html += f'<div class="how"><span class="how-ic">{ico("info", 15)}</span><span><b>How to read it:</b> {how}</span></div>'
     st.markdown(html + "</div>", unsafe_allow_html=True)
 
 
@@ -685,7 +718,60 @@ def chart(fig, height=440):
     fig.update_xaxes(gridcolor="#e2e8f0", linecolor="#cbd5e1", zerolinecolor="#cbd5e1", title_font_color="#0b192c", tickfont_color="#0b192c")
     fig.update_yaxes(gridcolor="#e2e8f0", linecolor="#cbd5e1", zerolinecolor="#cbd5e1", title_font_color="#0b192c", tickfont_color="#0b192c")
     fig.update_layout(legend=dict(font=dict(color="#0b192c")), title_font_color="#0b192c")
-    st.plotly_chart(fig, width="stretch")
+    _decorate(fig, height)
+    st.plotly_chart(fig, width="stretch",
+                    config={"displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d", "autoScale2d"]})
+
+
+def _is_timeseries(fig):
+    for tr in fig.data:
+        x = getattr(tr, "x", None)
+        if x is None or len(x) < 30:
+            continue
+        arr = np.asarray(x)
+        if np.issubdtype(arr.dtype, np.datetime64):
+            return pd.to_datetime(arr)
+        if arr.dtype == object and isinstance(arr[0], (pd.Timestamp, _dt)):
+            return pd.to_datetime(arr)
+    return None
+
+
+def _decorate(fig, height):
+    """Shared chart graphics: tooltips, rounded bars, and for time series a zoom bar, crosshair and end dots."""
+    try:
+        fig.update_layout(hoverlabel=dict(bgcolor="#ffffff", bordercolor="#cbd7e2",
+                                          font=dict(family="Inter, sans-serif", color="#0b192c", size=12)))
+        try:
+            fig.update_layout(barcornerradius=6)
+        except Exception:
+            pass
+        xs = _is_timeseries(fig)
+        if xs is None:
+            return
+        fig.update_xaxes(showspikes=True, spikemode="across", spikesnap="cursor", spikethickness=1,
+                         spikedash="dot", spikecolor="#94a3b8")
+        if height >= 360 and (xs.max() - xs.min()).days > 90:
+            fig.update_layout(xaxis=dict(rangeselector=dict(
+                buttons=[dict(count=1, label="1M", step="month", stepmode="backward"),
+                         dict(count=6, label="6M", step="month", stepmode="backward"),
+                         dict(count=1, label="YTD", step="year", stepmode="todate"),
+                         dict(count=1, label="1Y", step="year", stepmode="backward"),
+                         dict(step="all", label="All")],
+                x=1, xanchor="right", y=1.02, yanchor="bottom", bgcolor="#eef6f6", activecolor="#00A3A3",
+                bordercolor="#cbd7e2", borderwidth=1, font=dict(size=11, color="#0b192c"))))
+        lines = [t for t in fig.data if getattr(t, "type", "") == "scatter" and (t.mode in (None, "lines"))
+                 and not getattr(t, "fill", None) and getattr(t.line, "width", None) != 0
+                 and getattr(t, "xaxis", "x") in (None, "x")]
+        if 0 < len(lines) <= 8:
+            for t in lines:
+                col = t.line.color
+                if not col or len(t.x) == 0:
+                    continue
+                fig.add_trace(go.Scatter(x=[t.x[-1]], y=[t.y[-1]], mode="markers", showlegend=False,
+                                         hoverinfo="skip",
+                                         marker=dict(size=9, color=col, line=dict(color="#ffffff", width=2))))
+    except Exception:
+        pass
 
 
 def nav(section: str, view: str | None = None):
@@ -805,6 +891,110 @@ def pf_card(name: str, ret: float, vol: float, sharpe: float, sub: str = "") -> 
 @st.cache_data(show_spinner="Simulating 5,000 future paths…")
 def c_forecast(prices, weights, horizon, method, drift, rf):
     return an.portfolio_forecast(prices, list(weights), horizon, 5000, method, drift, rf)
+
+
+# ---------------------------------------------------------------------------
+# GRAPHICS — inline SVG icons and illustrations
+# ---------------------------------------------------------------------------
+_ICON_PATHS = {
+    "line": '<polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/>',
+    "table": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',
+    "link": '<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+    "bars": '<path d="M5 20V11M11 20V5M17 20v-7M2 20h20"/>',
+    "down": '<polyline points="3 7 9 13 13 9 21 17"/><polyline points="15 17 21 17 21 11"/>',
+    "download": '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
+    "target": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    "pie": '<path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',
+    "award": '<circle cx="12" cy="9" r="6"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8"/>',
+    "sparkle": '<path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/><path d="M19 15l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z"/>',
+    "sliders": '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+    "flask": '<path d="M9 3h6M10 3v6L4 19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2L14 9V3M7 14h10"/>',
+    "layers": '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+    "activity": '<polyline points="3 12 7 12 10 4 14 20 17 12 21 12"/>',
+    "shield": '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+    "anchor": '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M5 13a7 7 0 0 0 14 0M3 13h4M17 13h4"/>',
+    "file": '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h6"/>',
+    "pin": '<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+    "wallet": '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><circle cx="16" cy="14.5" r="1"/>',
+    "list": '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+    "trophy": '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+    "flame": '<path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 1 1 2 2 3 4V3z"/>',
+    "radio": '<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/>',
+    "compare": '<path d="M7 4v16M17 4v16M3 8l4-4 4 4M13 16l4 4 4-4"/>',
+    "sigma": '<path d="M18 4H6l6 8-6 8h12"/>',
+    "calendar": '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    "search": '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+    "candle": '<path d="M8 3v3M8 15v6M16 3v6M16 17v4"/><rect x="6" y="6" width="4" height="9" rx="1"/><rect x="14" y="9" width="4" height="8" rx="1"/>',
+    "zap": '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    "filter": '<polygon points="3 4 21 4 14 12 14 20 10 18 10 12 3 4"/>',
+    "building": '<path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6"/>',
+    "news": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/>',
+    "bell": '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/>',
+    "scale": '<path d="M12 3v18M5 7h14M8 21h8"/><path d="M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>',
+    "bulb": '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.6.6 1 1.5 1 2.5h6c0-1 .4-1.9 1-2.5A6 6 0 0 0 12 3z"/>',
+    "info": '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+    "cpu": '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+    "grid": '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    "bank": '<path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
+}
+
+
+def ico(name: str, size: int = 20, color: str = "currentColor", sw: float = 2) -> str:
+    return (f'<svg class="ic" viewBox="0 0 24 24" width="{size}" height="{size}" fill="none" stroke="{color}" '
+            f'stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round">{_ICON_PATHS.get(name, "")}</svg>')
+
+
+SECTION_ICONS = {"market": "candle", "research": "search", "data": "table", "portfolio": "pie", "ardl": "activity",
+                 "algo": "cpu", "compare": "compare"}
+VIEW_ICONS = {
+    "data": {"prices": "line", "stats": "table", "corr": "link", "dist": "bars", "dd": "down", "download": "download"},
+    "portfolio": {"frontier": "target", "weights": "pie", "scorecard": "award", "growth": "line",
+                  "forecast": "sparkle", "inputs": "sliders"},
+    "ardl": {"adf": "flask", "model": "layers", "fit": "activity", "diag": "shield", "bounds": "anchor", "output": "file"},
+    "algo": {"signals": "pin", "equity": "wallet", "drawdown": "down", "metrics": "table", "trades": "list",
+             "scoreboard": "trophy", "heatmap": "flame"},
+    "market": {"live": "radio", "vs_nifty": "compare", "beta": "sigma", "returns": "calendar", "explorer": "search",
+               "chart": "candle"},
+    "research": {"movers": "zap", "screener": "filter", "fundamentals": "building", "news": "news", "alerts": "bell"},
+    "compare": {"risk": "scale", "weights": "pie", "ardl": "layers", "trading": "candle"},
+}
+
+
+def sec_title(text: str, ic: str, extra: str = "", style_: str = "") -> str:
+    st_ = f' style="{style_}"' if style_ else ""
+    return f'<div class="sec-title"{st_}><span class="sec-ic">{ico(ic, 18)}</span>{text}{extra}</div>'
+
+
+TILE_ART = {
+    "portfolio": (
+        '<svg class="tile-art" viewBox="0 0 240 90" preserveAspectRatio="xMidYMid meet">'
+        '<defs><linearGradient id="gpf" x1="0" x2="1"><stop offset="0" stop-color="#00A3A3"/><stop offset="1" stop-color="#3C488F"/></linearGradient></defs>'
+        + "".join(f'<circle cx="{x}" cy="{y}" r="2.6" fill="#99d6d6" opacity=".8"/>' for x, y in
+                  [(70, 70), (82, 62), (95, 66), (104, 55), (116, 60), (126, 48), (138, 52), (146, 44), (158, 49),
+                   (166, 40), (176, 45), (90, 74), (112, 70), (134, 63), (152, 58), (170, 54), (186, 50)])
+        + '<path d="M55 78 C75 50, 110 30, 205 18" fill="none" stroke="url(#gpf)" stroke-width="3.2" stroke-linecap="round"/>'
+        '<polygon points="150,26 153,33 160,33 154.5,37.5 156.5,44.5 150,40.3 143.5,44.5 145.5,37.5 140,33 147,33" fill="#D97706"/>'
+        '<line x1="40" y1="82" x2="225" y2="82" stroke="#cbd7e2"/><line x1="40" y1="82" x2="40" y2="8" stroke="#cbd7e2"/></svg>'),
+    "ardl": (
+        '<svg class="tile-art" viewBox="0 0 240 90" preserveAspectRatio="xMidYMid meet">'
+        '<path d="M10 55 C30 25, 50 25, 70 50 S110 80, 130 50 S170 20, 190 45 S220 65, 232 50" fill="none" stroke="#cbd7e2" stroke-width="5" stroke-linecap="round"/>'
+        '<path d="M10 58 C30 30, 50 30, 70 52 S110 76, 130 52 S170 26, 190 47 S220 62, 232 52" fill="none" stroke="#00A3A3" stroke-width="2.6" stroke-linecap="round"/>'
+        + "".join(f'<rect x="{x}" y="{82 - h}" width="10" height="{h}" rx="3" fill="{c}"/>' for x, h, c in
+                  [(30, 14, "#3C488F"), (46, 22, "#3C488F"), (62, 10, "#99d6d6"), (78, 18, "#3C488F"), (94, 8, "#99d6d6")])
+        + '<text x="112" y="82" font-size="10" fill="#64748b" font-family="Inter">lags t-1 … t-5</text></svg>'),
+    "algo": (
+        '<svg class="tile-art" viewBox="0 0 240 90" preserveAspectRatio="xMidYMid meet">'
+        + "".join(
+            f'<line x1="{x + 5}" y1="{hi}" x2="{x + 5}" y2="{lo}" stroke="{c}" stroke-width="1.6"/>'
+            f'<rect x="{x}" y="{min(o, cl)}" width="10" height="{abs(o - cl) or 2}" rx="2" fill="{c}"/>'
+            for x, o, cl, hi, lo, c in
+            [(20, 60, 50, 44, 66, "#16a34a"), (38, 50, 56, 46, 62, "#dc2626"), (56, 56, 42, 38, 60, "#16a34a"),
+             (74, 42, 48, 36, 54, "#dc2626"), (92, 48, 34, 28, 52, "#16a34a"), (110, 34, 26, 20, 40, "#16a34a"),
+             (128, 26, 36, 22, 42, "#dc2626"), (146, 36, 44, 30, 50, "#dc2626"), (164, 44, 30, 26, 48, "#16a34a"),
+             (182, 30, 20, 14, 34, "#16a34a"), (200, 20, 24, 12, 30, "#dc2626")])
+        + '<polygon points="61,74 56,82 66,82" fill="#16a34a"/><polygon points="151,18 146,10 156,10" fill="#dc2626"/>'
+          '<path d="M10 70 C60 64, 110 40, 230 22" fill="none" stroke="#00A3A3" stroke-width="2" stroke-dasharray="4 4"/></svg>'),
+}
 
 
 # ---------------------------------------------------------------------------
@@ -1271,11 +1461,11 @@ def prev_next(sec: str, vk: str):
     c1, c2, c3 = st.columns([1, 1, 1])
     if i > 0:
         lbl = VIEWS[sec][i - 1][1]
-        c1.button(f"◀  {lbl}", key="prev", on_click=nav, args=(sec, keys[i - 1]), width="stretch")
-    c2.button(f"Back to {SECTIONS[sec][1]}", key="back", on_click=nav, args=(sec,), width="stretch")
+        c1.button(lbl, key="prev", icon=":material/arrow_back:", on_click=nav, args=(sec, keys[i - 1]), width="stretch")
+    c2.button(f"Back to {SECTIONS[sec][1]}", key="back", icon=":material/grid_view:", on_click=nav, args=(sec,), width="stretch")
     if i < len(keys) - 1:
         lbl = VIEWS[sec][i + 1][1]
-        c3.button(f"{lbl}  ▶", key="next", on_click=nav, args=(sec, keys[i + 1]), width="stretch", type="primary")
+        c3.button(lbl, key="next", icon=":material/arrow_forward:", on_click=nav, args=(sec, keys[i + 1]), width="stretch", type="primary")
 
 
 # ===========================================================================
@@ -1312,7 +1502,7 @@ def page_home():
     iq, src = get_quotes(INDICES)
     bq, _ = get_quotes({b: ticker_of(b) for b in BANKS})
     if not iq.empty:
-        st.markdown('<div class="sec-title">Market today</div>', unsafe_allow_html=True)
+        st.markdown(sec_title("Market today", "radio"), unsafe_allow_html=True)
         cols = st.columns(len(iq), gap="medium")
         for c, (lab, row) in zip(cols, iq.iterrows()):
             up = row["pct"] >= 0
@@ -1325,7 +1515,7 @@ def page_home():
         st.write("")
 
     st.markdown(
-        f'<div class="sec-title">Your {len(BANKS)} banks <span class="sec-count">{period_label} return</span></div>',
+        sec_title(f"Your {len(BANKS)} banks", "bank", f'<span class="sec-count">{period_label} return</span>'),
         unsafe_allow_html=True,
     )
     cols = st.columns(len(BANKS), gap="medium")
@@ -1350,7 +1540,7 @@ def page_home():
         )
 
     st.write("")
-    st.markdown('<div class="sec-title">Explore the analysis</div>', unsafe_allow_html=True)
+    st.markdown(sec_title("Explore the analysis", "grid"), unsafe_allow_html=True)
     po = c_portfolio(prices, rf, 1.0, 2000)
     ms = po["perf"].loc["Max Sharpe"]
     top_w = po["weights"]["Max Sharpe"].idxmax()
@@ -1380,23 +1570,23 @@ def page_home():
         with col:
             with st.container(key=f"tile_{sec}"):
                 st.markdown(
-                    f'<div class="tile-title">{title}</div><div class="tile-desc">{desc}</div>'
+                    TILE_ART.get(sec, "") + f'<div class="tile-title">{title}</div><div class="tile-desc">{desc}</div>'
                     f'<span class="tile-stat">{stat}</span>',
                     unsafe_allow_html=True,
                 )
-                st.button("Explore  →", key=f"home_{sec}", on_click=nav, args=(sec,), width="stretch")
+                st.button("Explore", key=f"home_{sec}", icon=":material/arrow_forward:", on_click=nav, args=(sec,), width="stretch")
 
     st.write("")
-    st.markdown('<div style="height:10px"></div><div class="sec-title">Quick navigation</div>', unsafe_allow_html=True)
+    st.markdown('<div style="height:10px"></div>' + sec_title("Quick navigation", "compare"), unsafe_allow_html=True)
     q1, q2, q3, q4 = st.columns(4, gap="medium")
     with q1.container(key="quick_data"):
-        st.button("Data & EDA  →", key="home_data", on_click=nav, args=("data",), width="stretch")
+        st.button("Data & EDA", key="home_data", icon=":material/table_chart:", on_click=nav, args=("data",), width="stretch")
     with q2.container(key="quick_compare"):
-        st.button("1Y vs 5Y comparison  →", key="home_compare", on_click=nav, args=("compare",), width="stretch")
+        st.button("1Y vs 5Y comparison", key="home_compare", icon=":material/compare_arrows:", on_click=nav, args=("compare",), width="stretch")
     with q3.container(key="quick_market"):
-        st.button("Market & NIFTY  →", key="home_market", on_click=nav, args=("market",), width="stretch")
+        st.button("Market & NIFTY", key="home_market", icon=":material/candlestick_chart:", on_click=nav, args=("market",), width="stretch")
     with q4.container(key="quick_research"):
-        st.button("Research & alerts  →", key="home_research", on_click=nav, args=("research",), width="stretch")
+        st.button("Research & alerts", key="home_research", icon=":material/travel_explore:", on_click=nav, args=("research",), width="stretch")
 
 
 # ===========================================================================
@@ -1406,7 +1596,7 @@ def page_folder(sec: str):
     icon, title, desc = SECTIONS[sec]
     items = VIEWS[sec]
     st.markdown(
-        f'<div class="sec-title">Choose what to view <span class="sec-count">{len(items)} views</span></div>',
+        sec_title(f"{title} · choose a view", SECTION_ICONS.get(sec, "grid"), f'<span class="sec-count">{len(items)} views</span>'),
         unsafe_allow_html=True,
     )
     for row in range(0, len(items), 3):
@@ -1415,12 +1605,12 @@ def page_folder(sec: str):
             with col:
                 with st.container(key=f"sub_{sec}_{k}"):
                     st.markdown(
-                        f'<div class="sub-top"><span class="sub-num">{row + j + 1:02d}</span>'
-                        f'<span class="sub-tag">{title}</span></div>'
+                        f'<div class="sub-top"><span class="sub-ic">{ico(VIEW_ICONS.get(sec, {}).get(k, "grid"), 22)}</span>'
+                        f'<span class="sub-tag">{row + j + 1:02d} · {title}</span></div>'
                         f'<div class="sub-title">{l}</div><div class="sub-desc">{d}</div>',
                         unsafe_allow_html=True,
                     )
-                    st.button("Open  →", key=f"card_{sec}_{k}", on_click=nav, args=(sec, k), width="stretch")
+                    st.button("Open", key=f"card_{sec}_{k}", icon=":material/arrow_forward:", on_click=nav, args=(sec, k), width="stretch")
         st.markdown('<div style="height:22px"></div>', unsafe_allow_html=True)
 
 
@@ -1572,11 +1762,12 @@ def page_data(v: str):
         c1, c2 = st.columns(2)
         for col, (k, df) in zip((c1, c2), data_by_period.items()):
             col.download_button(
-                f"⬇️ Download {k} prices (CSV)",
+                f"Download {k} prices (CSV)",
                 df.to_csv().encode(),
                 f"psu_bank_prices_{k.replace(' ', '').lower()}.csv",
                 "text/csv",
                 width="stretch",
+                icon=":material/download:",
             )
         st.dataframe(prices.tail(15).sort_index(ascending=False).style.format("₹{:,.2f}"), width="stretch")
         insight(
@@ -2329,10 +2520,11 @@ def page_algo(v: str):
         if len(trades):
             st.dataframe(style(trades, pct_cols=["Return"], money_cols=["Entry ₹", "Exit ₹"]), width="stretch", height=380)
             st.download_button(
-                "⬇️ Download trade log",
+                "Download trade log",
                 trades.to_csv(index=False).encode(),
                 f"trades_{bank}_{strat.replace(' ', '_')}.csv",
                 "text/csv",
+                icon=":material/download:",
             )
         else:
             st.info("No trades were triggered with these settings.")
@@ -2485,19 +2677,19 @@ def page_market(v: str):
                 return None
 
             if not iq.empty:
-                st.markdown('<div class="sec-title">Indices</div>', unsafe_allow_html=True)
+                st.markdown(sec_title("Indices", "activity"), unsafe_allow_html=True)
                 cols = st.columns(len(iq), gap="medium")
                 for c, (lab, row) in zip(cols, iq.iterrows()):
                     c.markdown(quote_card(lab, "NSE index", row, spark_for(lab), money=False), unsafe_allow_html=True)
             if not bq.empty:
-                st.markdown('<div class="sec-title">Your banks today</div>', unsafe_allow_html=True)
+                st.markdown(sec_title("Your banks today", "bank"), unsafe_allow_html=True)
                 cols = st.columns(len(bq), gap="medium")
                 for c, (lab, row) in zip(cols, bq.iterrows()):
                     c.markdown(quote_card(lab, BANK_NAMES.get(lab, ""), row, spark_for(lab)), unsafe_allow_html=True)
 
         live_board()
 
-        st.markdown('<div class="sec-title" style="margin-top:18px">Bank sector heatmap</div>', unsafe_allow_html=True)
+        st.markdown(sec_title("Bank sector heatmap", "grid", style_="margin-top:18px"), unsafe_allow_html=True)
 
         @st.fragment(run_every=120)
         def heatmap():
