@@ -34,6 +34,7 @@ ARDL_FORMS = ["Log returns (stationary)", "Log prices (levels)"]
 # Folder structure: section -> (icon, title, short description)
 SECTIONS = {
     "market": ("", "Market & NIFTY", "Live prices, comparison with NIFTY, beta, returns by year and a bank explorer."),
+    "research": ("", "Research & Alerts", "Market movers, a screener, company fundamentals, news sentiment and price alerts."),
     "data": ("", "Data & EDA", "Prices, returns, risk, correlation and drawdowns for the four banks."),
     "portfolio": ("", "Portfolio Optimisation", "Markowitz mean-variance: Max Sharpe, Min Variance, efficient frontier."),
     "ardl": ("", "ARDL Model", "How one bank's returns depend on its own past and on the other banks."),
@@ -82,6 +83,13 @@ VIEWS = {
         ("returns", "Returns by year", "Calendar-year, custom-period and rolling returns"),
         ("explorer", "Bank explorer", "Compare any of 23 NSE banks with an index"),
         ("chart", "Candlestick chart", "Price candles, volume and moving averages"),
+    ],
+    "research": [
+        ("movers", "Market movers", "Top gainers, losers and most active banks today"),
+        ("screener", "Stock screener", "Filter banks by P/E, P/B, market cap, yield and ROE"),
+        ("fundamentals", "Company fundamentals", "Ratios, dividends, earnings dates and financials"),
+        ("news", "News & sentiment", "Latest headlines tagged positive, neutral or negative"),
+        ("alerts", "Price alerts", "Watchlist, target prices and % move notifications"),
     ],
     "compare": [
         ("risk", "Risk & return", "Returns and risk in both windows"),
@@ -469,6 +477,110 @@ h1, h2, h3, h4 { font-family: 'Poppins', sans-serif !important; letter-spacing: 
 .mk-idx-v { font-family:'Poppins',sans-serif; font-weight:800; font-size:1.6rem; color:#fff !important; margin:4px 0 2px; }
 .mk-idx .mk-up { color:#4ade80 !important; } .mk-idx .mk-dn { color:#f87171 !important; }
 @media (prefers-reduced-motion: reduce) { .mk-track, .mk-status.open .mk-dot { animation:none; } }
+/* ---------- Research & alerts ---------- */
+.mv-card { background:#fff; border:1px solid #dce5ed; border-radius:18px; padding:16px 16px 8px; box-shadow:0 6px 18px rgba(16,36,58,.06); }
+.mv-h { font-family:'Poppins',sans-serif; font-weight:800; font-size:1.05rem; color:#0b1a26; margin-bottom:8px; }
+.mv-h.up { color:#15803d; } .mv-h.dn { color:#b91c1c; }
+.mv-row { display:flex; align-items:center; gap:12px; padding:9px 2px; border-top:1px solid #eef2f6; }
+.mv-rank { width:24px; height:24px; border-radius:8px; background:#eef4f6; color:#15354a; font-size:.78rem; font-weight:700;
+  display:flex; align-items:center; justify-content:center; }
+.mv-name { flex:1; display:flex; flex-direction:column; } .mv-name b { color:#0b1a26; } .mv-name span { font-size:.76rem; color:#6b7686; }
+.co-head { display:flex; justify-content:space-between; align-items:center; background:#fff; border:1px solid #dce5ed;
+  border-radius:18px; padding:18px 22px; margin:6px 0 14px; }
+.co-name { font-family:'Poppins',sans-serif; font-weight:800; font-size:1.45rem; color:#0b1a26; }
+.co-sub { color:#5b6b7a; font-size:.88rem; } .co-px { font-family:'Poppins',sans-serif; font-weight:800; font-size:1.8rem; color:#15354a; }
+.ev-row { display:flex; gap:12px; flex-wrap:wrap; margin:0 0 14px; }
+.ev { background:#e8f3f1; border-radius:12px; padding:10px 16px; display:flex; flex-direction:column; }
+.ev span { font-size:.74rem; text-transform:uppercase; letter-spacing:.07em; color:#155e59; font-weight:600; } .ev b { color:#0b1a26; }
+.nw { background:#fff; border:1px solid #dce5ed; border-radius:14px; padding:12px 16px; margin-bottom:10px; }
+.nw-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px; }
+.nw-tag { font-size:.72rem; font-weight:700; border-radius:999px; padding:2px 10px; }
+.nw-tag.positive { background:#dcfce7; color:#166534; } .nw-tag.negative { background:#fee2e2; color:#991b1b; }
+.nw-tag.neutral { background:#eef2f6; color:#475569; }
+.nw-who { font-size:.74rem; font-weight:700; color:#15354a; background:#e8f3f1; border-radius:6px; padding:2px 8px; }
+.nw-meta { font-size:.76rem; color:#6b7686; margin-left:auto; }
+.nw-title a, .nw-title { font-weight:600; color:#0b1a26 !important; text-decoration:none; font-size:.98rem; line-height:1.4; }
+.nw-title a:hover { color:#16827b !important; text-decoration:underline; }
+.nw-sum { color:#4b5d6e; font-size:.86rem; margin-top:4px; line-height:1.5; }
+.al-status { display:flex; align-items:center; gap:8px; font-size:.86rem; color:#3d5163; background:#fff; border:1px solid #dce5ed;
+  border-radius:999px; padding:6px 14px; width:fit-content; margin:6px 0 10px; }
+.al-row { display:flex; align-items:center; gap:14px; flex-wrap:wrap; background:#fff; border:1px solid #dce5ed; border-radius:12px;
+  padding:10px 14px; } .al-row b { color:#0b1a26; } .al-row span { color:#3d5163; font-size:.9rem; }
+.al-dist { color:#6b7686 !important; font-size:.82rem !important; margin-left:auto; }
+.al-chip { font-size:.74rem; font-weight:700; border-radius:999px; padding:3px 10px; }
+.al-chip.hit { background:#dcfce7; color:#166534 !important; } .al-chip.wait { background:#eef2f6; color:#475569 !important; }
+.st-key-scr_filters { background:#fff; border:1px solid #dce5ed; border-radius:16px; padding:14px 18px 6px; }
+
+/* ---------- Sidebar: classy dark teal ---------- */
+section[data-testid="stSidebar"] { background:linear-gradient(180deg,#0b2730 0%,#0e3640 48%,#0a222b 100%) !important;
+  border-right:1px solid rgba(255,255,255,.06) !important; }
+section[data-testid="stSidebar"] * { color:#cfe3e5 !important; }
+section[data-testid="stSidebar"] [data-testid="stSidebarContent"] { padding-top:.6rem; }
+.sb-brand { display:flex; align-items:center; gap:12px; padding:4px 2px 16px; border-bottom:1px solid rgba(255,255,255,.08);
+  margin-bottom:12px; }
+.sb-logo { width:44px; height:44px; flex:0 0 44px; border-radius:13px; background:linear-gradient(135deg,#2dd4bf,#0e7490);
+  display:flex; align-items:center; justify-content:center; box-shadow:0 8px 20px rgba(45,212,191,.35); }
+section[data-testid="stSidebar"] .sb-name { font-family:'Poppins',sans-serif; font-weight:800; font-size:1.12rem;
+  color:#ffffff !important; letter-spacing:-.02em; line-height:1.2; }
+section[data-testid="stSidebar"] .sb-sub { font-size:.72rem; color:#7fa8ad !important; margin-top:2px; }
+section[data-testid="stSidebar"] .sb-label { font-size:.66rem; letter-spacing:.18em; font-weight:700; color:#5f9aa0 !important;
+  margin:16px 0 6px 6px; }
+.sb-mkt { background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.09); border-radius:14px; padding:10px 12px;
+  margin-bottom:4px; }
+.sb-mkt-top { display:flex; justify-content:space-between; align-items:center; font-size:.68rem; letter-spacing:.14em;
+  text-transform:uppercase; font-weight:700; margin-bottom:4px; }
+section[data-testid="stSidebar"] .sb-mkt-top > span:first-child { color:#5f9aa0 !important; }
+.sb-live { display:flex; align-items:center; gap:6px; font-size:.64rem; letter-spacing:.1em; }
+.sb-live i { width:7px; height:7px; border-radius:50%; background:#f87171; display:inline-block; }
+.sb-live.on i { background:#22c55e; animation:mkPulse 1.6s infinite; }
+.sb-mkt-row { display:flex; justify-content:space-between; align-items:center; padding:5px 0; font-size:.8rem;
+  border-top:1px solid rgba(255,255,255,.06); }
+section[data-testid="stSidebar"] .sb-mkt-row b { color:#ffffff !important; font-weight:700; margin-right:8px; font-variant-numeric:tabular-nums; }
+section[data-testid="stSidebar"] .sb-mkt-row em { font-style:normal; font-weight:700; font-size:.76rem; }
+section[data-testid="stSidebar"] .sb-mkt-row em.u { color:#4ade80 !important; }
+section[data-testid="stSidebar"] .sb-mkt-row em.d { color:#f87171 !important; }
+section[data-testid="stSidebar"] .stButton button { background:transparent !important; border:1px solid transparent !important;
+  border-radius:12px !important; padding:.5rem .75rem !important; justify-content:flex-start !important; box-shadow:none !important;
+  transition:background .15s ease, border-color .15s ease !important; min-height:40px; }
+section[data-testid="stSidebar"] .stButton button:hover { background:rgba(255,255,255,.06) !important;
+  border-color:rgba(255,255,255,.08) !important; }
+section[data-testid="stSidebar"] .stButton button p { color:#cfe3e5 !important; font-weight:500 !important; font-size:.94rem !important; }
+section[data-testid="stSidebar"] .stButton button [data-testid="stIconMaterial"],
+section[data-testid="stSidebar"] .stButton button span[class*="material"] { color:#5eead4 !important; }
+section[data-testid="stSidebar"] button[kind="primary"], section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] {
+  background:linear-gradient(90deg,rgba(45,212,191,.24),rgba(45,212,191,.05)) !important;
+  border:1px solid rgba(94,234,212,.35) !important; box-shadow:inset 3px 0 0 #2dd4bf !important; }
+section[data-testid="stSidebar"] button[kind="primary"] p, section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] p {
+  color:#ffffff !important; font-weight:700 !important; }
+section[data-testid="stSidebar"] [data-testid="stColumn"] .stButton button,
+section[data-testid="stSidebar"] [data-testid="column"] .stButton button { min-height:34px; padding:.3rem .7rem !important;
+  border-radius:0 10px 10px 0 !important; border:0 !important; border-left:1px solid rgba(255,255,255,.14) !important; }
+section[data-testid="stSidebar"] [data-testid="stColumn"] .stButton button p,
+section[data-testid="stSidebar"] [data-testid="column"] .stButton button p { font-size:.84rem !important; color:#9fbfc3 !important; }
+section[data-testid="stSidebar"] [data-testid="stColumn"] button[kind="primary"],
+section[data-testid="stSidebar"] [data-testid="stColumn"] button[data-testid="stBaseButton-primary"] {
+  background:rgba(45,212,191,.14) !important; border-left:2px solid #2dd4bf !important; box-shadow:none !important; }
+section[data-testid="stSidebar"] [data-testid="stColumn"] button[kind="primary"] p,
+section[data-testid="stSidebar"] [data-testid="stColumn"] button[data-testid="stBaseButton-primary"] p { color:#ffffff !important; }
+section[data-testid="stSidebar"] [role="radiogroup"] { background:rgba(255,255,255,.06); border-radius:12px; padding:4px; gap:4px !important; }
+section[data-testid="stSidebar"] [role="radiogroup"] label[data-baseweb="radio"] { flex:1; justify-content:center; margin:0 !important;
+  border-radius:9px; padding:6px 10px; transition:background .15s ease; cursor:pointer; }
+section[data-testid="stSidebar"] [role="radiogroup"] label[data-baseweb="radio"] > div:first-child { display:none !important; }
+section[data-testid="stSidebar"] [role="radiogroup"] label[data-baseweb="radio"]:has(input:checked) {
+  background:linear-gradient(135deg,#2dd4bf,#14b8a6); box-shadow:0 4px 12px rgba(45,212,191,.3); }
+section[data-testid="stSidebar"] [role="radiogroup"] label[data-baseweb="radio"]:has(input:checked) * { color:#06252b !important; font-weight:700 !important; }
+section[data-testid="stSidebar"] [data-testid="stExpander"] { background:rgba(255,255,255,.04) !important;
+  border:1px solid rgba(255,255,255,.09) !important; border-radius:14px !important; }
+section[data-testid="stSidebar"] [data-testid="stExpander"] summary { background:transparent !important; }
+section[data-testid="stSidebar"] [data-testid="stExpander"] * { color:#cfe3e5 !important; }
+section[data-testid="stSidebar"] input, section[data-testid="stSidebar"] [data-baseweb="select"] *,
+section[data-testid="stSidebar"] [data-testid="stNumberInput"] input { color:#0b1a26 !important; -webkit-text-fill-color:#0b1a26 !important; }
+section[data-testid="stSidebar"] [data-testid="stNumberInput"] button, section[data-testid="stSidebar"] [data-testid="stNumberInput"] button * {
+  color:#16827b !important; }
+section[data-testid="stSidebar"] .sb-foot { margin-top:18px; padding-top:12px; border-top:1px solid rgba(255,255,255,.08);
+  font-size:.7rem; line-height:1.7; color:#5f9aa0 !important; }
+section[data-testid="stSidebar"] .sb-foot div { color:#5f9aa0 !important; }
+[data-testid="stSidebarCollapseButton"] * , [data-testid="stSidebarHeader"] * { color:#9fbfc3 !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -638,28 +750,42 @@ def c_forecast(prices, weights, horizon, method, drift, rf):
 # ---------------------------------------------------------------------------
 # SIDEBAR — brand, window, folder explorer, settings
 # ---------------------------------------------------------------------------
+NAV_GROUPS = [("MARKETS", ["market", "research"]), ("ANALYSIS", ["data", "portfolio", "ardl", "algo", "compare"])]
+NAV_ICONS = {"home": ":material/space_dashboard:", "market": ":material/candlestick_chart:",
+             "research": ":material/travel_explore:", "data": ":material/table_chart:",
+             "portfolio": ":material/donut_large:", "ardl": ":material/insights:", "algo": ":material/smart_toy:",
+             "compare": ":material/compare_arrows:"}
+LOGO_SVG = ('<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ffffff" stroke-width="2" '
+            'stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/>'
+            '<path d="M3 20h18"/></svg>')
+
 with st.sidebar:
-    st.markdown(f'<div class="brand"><div class="name">{APP_TITLE}</div>'
-                f'<div class="sub">{APP_SUBTITLE}</div></div>', unsafe_allow_html=True)
-    st.radio("Analysis window", list(PERIODS), key="p_period", horizontal=True)
-
-    st.markdown('<div class="nav-label">EXPLORE</div>', unsafe_allow_html=True)
-    st.button("Home", key="nav_home", on_click=nav, args=("home",), width="stretch",
+    st.markdown(f'<div class="sb-brand"><div class="sb-logo">{LOGO_SVG}</div><div><div class="sb-name">{APP_TITLE}</div>'
+                f'<div class="sb-sub">{APP_SUBTITLE}</div></div></div>', unsafe_allow_html=True)
+    sb_market = st.container()
+    st.markdown('<div class="sb-label">ANALYSIS WINDOW</div>', unsafe_allow_html=True)
+    st.radio("Analysis window", list(PERIODS), key="p_period", horizontal=True, label_visibility="collapsed")
+    st.markdown('<div class="sb-label">OVERVIEW</div>', unsafe_allow_html=True)
+    st.button("Home", key="nav_home", icon=NAV_ICONS["home"], on_click=nav, args=("home",), width="stretch",
               type="primary" if st.session_state.section == "home" else "secondary")
-    for sec, (icon, title, _) in SECTIONS.items():
-        is_open = sec in st.session_state.open_folders
-        here = st.session_state.section == sec and st.session_state.view is None
-        st.button(f"{'▾' if is_open else '▸'}  {title}", key=f"nav_{sec}", on_click=toggle_folder, args=(sec,),
-                  width="stretch", type="primary" if here else "secondary",
-                  help=("Click to close" if is_open else "Click to open"))
-        if is_open:
-            for vk, vlabel, _ in VIEWS[sec]:
-                _, col = st.columns([0.1, 0.9])
-                col.button(vlabel, key=f"nav_{sec}_{vk}", on_click=nav, args=(sec, vk), width="stretch",
-                           type="primary" if st.session_state.view == vk else "secondary")
+    for grp, secs in NAV_GROUPS:
+        st.markdown(f'<div class="sb-label">{grp}</div>', unsafe_allow_html=True)
+        for sec in secs:
+            title = SECTIONS[sec][1]
+            is_open = sec in st.session_state.open_folders
+            here = st.session_state.section == sec and st.session_state.view is None
+            st.button(f"{title}  {'▾' if is_open else '▸'}", key=f"nav_{sec}", icon=NAV_ICONS[sec],
+                      on_click=toggle_folder, args=(sec,), width="stretch", type="primary" if here else "secondary",
+                      help=("Click to close" if is_open else "Click to open"))
+            if is_open:
+                for vk, vlabel, _ in VIEWS[sec]:
+                    _, col = st.columns([0.12, 0.88])
+                    col.button(vlabel, key=f"nav_{sec}_{vk}", on_click=nav, args=(sec, vk), width="stretch",
+                               type="primary" if st.session_state.section == sec and st.session_state.view == vk
+                               else "secondary")
 
-    st.markdown('<div class="nav-label">SETTINGS</div>', unsafe_allow_html=True)
-    with st.expander("Data & assumptions"):
+    st.markdown('<div class="sb-label">SETTINGS</div>', unsafe_allow_html=True)
+    with st.expander("Data & assumptions", icon=":material/tune:"):
         st.text_input("Yahoo Finance tickers", key="p_tickers",
                       help="NSE tickers end in .NS, separated by commas.")
         st.radio("Data source", ["Live – Yahoo Finance", "Bundled CSV in repo", "Upload CSV"], key="p_source")
@@ -667,6 +793,7 @@ with st.sidebar:
             if st.session_state.p_source == "Upload CSV" else None
         st.number_input("Risk-free rate (% p.a.)", 0.0, 15.0, step=0.25, key="p_rf",
                         help="Current 91-day T-bill or 10-yr G-sec yield.")
+    sb_footer = st.container()
 
 # ---------------------------------------------------------------------------
 # LOAD DATA
@@ -743,6 +870,7 @@ BANK_UNIVERSE = {
 PSU_BANKS = {"SBIN", "BANKBARODA", "PNB", "CANBK", "UNIONBANK", "INDIANB", "BANKINDIA", "MAHABANK", "IOB",
              "UCOBANK", "CENTRALBK", "PSB"}
 SYM_TO_NAME = {v.replace(".NS", ""): k for k, v in BANK_UNIVERSE.items()}
+BANK_UNIVERSE_SYM = {v: v.replace(".NS", "") for v in BANK_UNIVERSE.values()}
 BENCH_CSV = Path(__file__).parent / "data" / "benchmarks_5y.csv"
 _ticker_of = {label(t): t for t in tickers}
 
@@ -786,14 +914,15 @@ def fetch_quotes(syms: tuple) -> pd.DataFrame:
                       threads=False, timeout=10)
     if raw is None or raw.empty:
         raise ValueError("no quotes")
-    c, h, l = (_field(raw, f, syms) for f in ("Close", "High", "Low"))
+    c, h, l, vv = (_field(raw, f, syms) for f in ("Close", "High", "Low", "Volume"))
     rows = {}
     for t in syms:
         s = c[t].dropna()
         if len(s) < 2:
             continue
         rows[t] = {"last": float(s.iloc[-1]), "prev": float(s.iloc[-2]),
-                   "high": float(h[t].dropna().iloc[-1]), "low": float(l[t].dropna().iloc[-1]), "date": s.index[-1]}
+                   "high": float(h[t].dropna().iloc[-1]), "low": float(l[t].dropna().iloc[-1]),
+                   "volume": float(vv[t].dropna().iloc[-1]) if vv[t].notna().any() else np.nan, "date": s.index[-1]}
     if not rows:
         raise ValueError("no quotes")
     q = pd.DataFrame.from_dict(rows, orient="index")
@@ -898,6 +1027,20 @@ init("p_years", (_years[0], _years[-1]))
 if not (_years[0] <= st.session_state.p_years[0] <= st.session_state.p_years[1] <= _years[-1]):
     st.session_state.p_years = (_years[0], _years[-1])
 init("p_dates", (prices_all.index[0].date(), prices_all.index[-1].date()))
+
+with sb_market:
+    _sq, _ssrc = get_quotes({"NIFTY 50": INDICES["NIFTY 50"], "NIFTY BANK": INDICES["NIFTY BANK"]})
+    if not _sq.empty:
+        _open = market_status()[0]
+        st.markdown('<div class="sb-mkt"><div class="sb-mkt-top"><span>Markets</span>'
+                    f'<span class="sb-live {"on" if _open else ""}"><i></i>{"LIVE" if _open else "CLOSED"}</span></div>'
+                    + "".join(f'<div class="sb-mkt-row"><span>{lab}</span><div><b>{row["last"]:,.0f}</b>'
+                              f'<em class="{"u" if row["pct"] >= 0 else "d"}">{"▲" if row["pct"] >= 0 else "▼"} '
+                              f'{abs(row["pct"]):.2%}</em></div></div>' for lab, row in _sq.iterrows())
+                    + "</div>", unsafe_allow_html=True)
+with sb_footer:
+    st.markdown(f'<div class="sb-foot"><div>Data: {data_note}</div><div>Prices to {prices_all.index[-1]:%d %b %Y}</div>'
+                f'<div>Built with Streamlit · Yahoo Finance</div></div>', unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
@@ -1030,7 +1173,9 @@ def page_home():
     # ---- Quick links ----
     st.write("")
     st.markdown('<div style="height:14px"></div><div class="sec-title">More</div>', unsafe_allow_html=True)
-    q1, q2, q3 = st.columns([1, 1, 1], gap="large")
+    q1, q2, q3, q4 = st.columns(4, gap="medium")
+    with q4.container(key="quick_research"):
+        st.button("Research & alerts  →", key="home_research", on_click=nav, args=("research",), width="stretch")
     with q3.container(key="quick_market"):
         st.button("Market & NIFTY  →", key="home_market", on_click=nav, args=("market",), width="stretch")
     with q1.container(key="quick_data"):
@@ -2352,6 +2497,533 @@ def page_market(v: str):
 
 
 # ===========================================================================
+# RESEARCH & ALERTS — movers, screener, fundamentals, news, alerts
+# ===========================================================================
+import re as _re
+from datetime import datetime as _dt, timezone as _tz
+
+POS_WORDS = {"surge", "surges", "jump", "jumps", "rise", "rises", "rising", "gain", "gains", "rally", "rallies",
+             "beat", "beats", "upgrade", "upgrades", "upgraded", "record", "strong", "stronger", "growth", "grows",
+             "higher", "outperform", "outperforms", "bullish", "soar", "soars", "climb", "climbs", "boost", "boosts",
+             "approval", "approves", "robust", "improve", "improves", "improved", "recovery", "recovers", "profit",
+             "profits", "buy", "dividend", "expands", "expansion", "upside", "positive", "top", "best", "high"}
+NEG_WORDS = {"fall", "falls", "falling", "drop", "drops", "slump", "slumps", "decline", "declines", "loss",
+             "losses", "plunge", "plunges", "downgrade", "downgrades", "downgraded", "weak", "weaker", "miss",
+             "misses", "fraud", "penalty", "penalised", "penalized", "fine", "fined", "slip", "slips", "tumble",
+             "tumbles", "bearish", "sell", "lower", "concern", "concerns", "probe", "cut", "cuts", "crash", "slide",
+             "slides", "warning", "default", "defaults", "npa", "npas", "stress", "risk", "risks", "worst", "low",
+             "pressure", "lawsuit", "scam", "negative", "downside"}
+
+
+def sentiment(text: str):
+    words = _re.findall(r"[a-z]+", (text or "").lower())
+    score = sum(w in POS_WORDS for w in words) - sum(w in NEG_WORDS for w in words)
+    return ("Positive" if score > 0 else "Negative" if score < 0 else "Neutral"), score
+
+
+def _info_raw(sym: str) -> dict:
+    import yfinance as yf
+    return dict(yf.Ticker(sym).info or {})
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner="Fetching fundamentals from Yahoo Finance…")
+def fetch_info_many(syms: tuple) -> dict:
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(s):
+        try:
+            return s, _info_raw(s)
+        except Exception:
+            return s, {}
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        return dict(ex.map(one, syms))
+
+
+@st.cache_data(ttl=6 * 3600, show_spinner="Fetching company data…")
+def fetch_company(sym: str) -> dict:
+    import yfinance as yf
+    t = yf.Ticker(sym)
+    out = {"info": {}, "divs": None, "income": None, "balance": None, "calendar": {}}
+    for k, fn in [("info", lambda: dict(t.info or {})), ("divs", lambda: t.dividends),
+                  ("income", lambda: t.income_stmt), ("balance", lambda: t.balance_sheet),
+                  ("calendar", lambda: t.calendar)]:
+        try:
+            out[k] = fn()
+        except Exception:
+            pass
+    return out
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def fetch_news(sym: str) -> list:
+    import yfinance as yf
+    out = []
+    for it in (yf.Ticker(sym).news or []):
+        c = it.get("content", it) if isinstance(it, dict) else {}
+        title = c.get("title") or it.get("title")
+        if not title:
+            continue
+        link = ((c.get("canonicalUrl") or {}).get("url") or (c.get("clickThroughUrl") or {}).get("url")
+                or it.get("link") or "")
+        src = (c.get("provider") or {}).get("displayName") or it.get("publisher") or "Yahoo Finance"
+        when = None
+        raw_t = c.get("pubDate") or c.get("displayTime")
+        if raw_t:
+            try:
+                when = pd.Timestamp(raw_t).tz_convert("UTC") if pd.Timestamp(raw_t).tzinfo else \
+                    pd.Timestamp(raw_t).tz_localize("UTC")
+            except Exception:
+                when = None
+        elif it.get("providerPublishTime"):
+            when = pd.Timestamp(int(it["providerPublishTime"]), unit="s", tz="UTC")
+        out.append({"title": title, "link": link, "source": src, "time": when,
+                    "summary": c.get("summary") or c.get("description") or ""})
+    return out
+
+
+def ratios(info: dict) -> dict:
+    g = lambda *ks: next((info[k] for k in ks if info.get(k) not in (None, "", "Infinity")), np.nan)
+    dy = info.get("trailingAnnualDividendYield")
+    if dy in (None, 0) and info.get("dividendYield") not in (None, ""):
+        dy = float(info["dividendYield"]) / 100
+    to_f = lambda x: float(x) if isinstance(x, (int, float, np.floating)) else np.nan
+    return {"Name": info.get("longName") or info.get("shortName") or "", "Price": to_f(g("currentPrice", "regularMarketPrice")),
+            "Mkt cap (₹ cr)": to_f(g("marketCap")) / 1e7, "P/E": to_f(g("trailingPE")), "Fwd P/E": to_f(g("forwardPE")),
+            "P/B": to_f(g("priceToBook")), "EPS": to_f(g("trailingEps")), "Book value": to_f(g("bookValue")),
+            "Div. yield": to_f(dy if dy is not None else np.nan), "ROE": to_f(g("returnOnEquity")),
+            "ROA": to_f(g("returnOnAssets")), "Beta": to_f(g("beta")), "52W high": to_f(g("fiftyTwoWeekHigh")),
+            "52W low": to_f(g("fiftyTwoWeekLow")), "Avg volume": to_f(g("averageVolume"))}
+
+
+def ago(ts) -> str:
+    if ts is None or pd.isna(ts):
+        return ""
+    mins = (pd.Timestamp(_dt.now(_tz.utc)) - ts).total_seconds() / 60
+    if mins < 60:
+        return f"{max(int(mins), 1)} min ago"
+    if mins < 60 * 24:
+        return f"{int(mins // 60)} h ago"
+    return f"{int(mins // 1440)} d ago"
+
+
+def _universe_quotes():
+    uq, src = get_quotes(BANK_UNIVERSE)
+    if uq.empty:
+        return uq, src
+    uq = uq.copy()
+    uq["Bank"] = [BANK_UNIVERSE[n].replace(".NS", "") for n in uq.index]
+    uq["Sector"] = np.where(uq["Bank"].isin(PSU_BANKS), "PSU", "Private")
+    if "volume" not in uq.columns:
+        uq["volume"] = np.nan
+    uq["Value (₹ cr)"] = uq["volume"] * uq["last"] / 1e7
+    return uq, src
+
+
+def _mv_rows(df: pd.DataFrame, kind: str) -> str:
+    html = ""
+    for i, (n, r) in enumerate(df.iterrows(), start=1):
+        up = r["pct"] >= 0
+        right = (f'<span class="{"mk-up" if up else "mk-dn"}">{"▲" if up else "▼"} {abs(r["pct"]):.2%}</span>'
+                 if kind != "active" else f'<b>₹{r["Value (₹ cr)"]:,.0f} cr</b>')
+        html += (f'<div class="mv-row"><span class="mv-rank">{i}</span><div class="mv-name"><b>{r["Bank"]}</b>'
+                 f'<span>₹{r["last"]:,.2f} · {r["Sector"]}</span></div>{right}</div>')
+    return html
+
+
+def page_research(v: str):
+    if v == "movers":
+        @st.fragment(run_every=60)
+        def movers():
+            uq, src = _universe_quotes()
+            if uq.empty:
+                st.warning("Market movers need live data from Yahoo Finance, which isn't reachable right now.")
+                return
+            if src != "live":
+                st.info("Yahoo Finance isn't reachable — showing only the banks in the loaded data, using their last closes.")
+            g = uq.sort_values("pct", ascending=False)
+            act = uq.dropna(subset=["Value (₹ cr)"]).sort_values("Value (₹ cr)", ascending=False)
+            c1, c2, c3 = st.columns(3, gap="large")
+            c1.markdown(f'<div class="mv-card"><div class="mv-h up">Top gainers</div>{_mv_rows(g.head(5), "g")}</div>',
+                        unsafe_allow_html=True)
+            c2.markdown(f'<div class="mv-card"><div class="mv-h dn">Top losers</div>'
+                        f'{_mv_rows(g.tail(5).iloc[::-1], "l")}</div>', unsafe_allow_html=True)
+            if len(act):
+                c3.markdown(f'<div class="mv-card"><div class="mv-h">Most active (value traded)</div>'
+                            f'{_mv_rows(act.head(5), "active")}</div>', unsafe_allow_html=True)
+            else:
+                c3.info("Trading volume isn't available offline.")
+            gs = g.iloc[::-1]
+            fig = go.Figure(go.Bar(x=gs["pct"] * 100, y=gs["Bank"], orientation="h",
+                                   marker_color=np.where(gs["pct"] >= 0, "#16a34a", "#dc2626"),
+                                   text=[f"{x:+.2f}%" for x in gs["pct"] * 100], textposition="outside",
+                                   customdata=gs.index, hovertemplate="%{customdata}: %{x:+.2f}%<extra></extra>"))
+            fig.update_layout(title="Today's % change — all banks", xaxis_title="% change", showlegend=False)
+            chart(fig, max(380, 26 * len(gs) + 120))
+            adv, dec = int((uq["pct"] > 0).sum()), int((uq["pct"] < 0).sum())
+            sec = uq.groupby("Sector")["pct"].mean()
+            mine = [b for b in BANKS if b in set(uq["Bank"])]
+            insight("Market breadth", [
+                f"<b>{adv} advancing</b> vs <b>{dec} declining</b> banks (advance–decline ratio "
+                f"{adv / max(dec, 1):.2f}) → " + ("buyers in control." if adv > dec else
+                                                  "sellers in control." if dec > adv else "a balanced day."),
+                "Average move: " + ", ".join(f"<b>{k}</b> {v_:+.2%}" for k, v_ in sec.items()) + ".",
+                (f"Your banks today: " + ", ".join(f"<b>{b}</b> {uq.set_index('Bank').loc[b, 'pct']:+.2%}" for b in mine) + ".")
+                if mine else "None of your banks are in this list.",
+            ], "Most active ranks by value traded (shares traded × price), which shows where the money is flowing. "
+               "Refreshes every 60 seconds.")
+        movers()
+
+    elif v == "screener":
+        try:
+            info = fetch_info_many(tuple(BANK_UNIVERSE.values()))
+        except Exception:
+            info = {}
+        rows = {BANK_UNIVERSE_SYM[s]: ratios(i) for s, i in info.items() if i}
+        if not rows:
+            st.warning("The screener needs fundamentals from Yahoo Finance, which aren't reachable right now.")
+            return
+        df = pd.DataFrame(rows).T
+        df.insert(0, "Sector", ["PSU" if b in PSU_BANKS else "Private" for b in df.index])
+        uq, _ = _universe_quotes()
+        if not uq.empty:
+            df["Day %"] = uq.set_index("Bank")["pct"].reindex(df.index)
+            df["Price"] = df["Price"].fillna(uq.set_index("Bank")["last"].reindex(df.index))
+        df["From 52W high"] = df["Price"] / df["52W high"] - 1
+        num = ["Price", "Mkt cap (₹ cr)", "P/E", "P/B", "Div. yield", "ROE", "From 52W high"]
+        df[num] = df[num].apply(pd.to_numeric, errors="coerce")
+        pe_max = float(np.ceil(np.nanmax([df["P/E"].max(), 10]) / 5) * 5)
+        for k, v_ in {"p_scr_sector": ["PSU", "Private"], "p_scr_pe": pe_max, "p_scr_mcap": 0, "p_scr_dy": 0.0,
+                      "p_scr_roe": -10.0, "p_scr_near": False, "p_scr_sort": "Mkt cap (₹ cr)"}.items():
+            init(k, v_)
+        st.session_state.p_scr_pe = min(st.session_state.p_scr_pe, pe_max)
+        with st.container(key="scr_filters"):
+            st.markdown('<div class="input-heading" style="font-size:1.05rem">Filters</div>', unsafe_allow_html=True)
+            c1, c2, c3 = st.columns(3)
+            c1.multiselect("Sector", ["PSU", "Private"], key="p_scr_sector")
+            c2.slider("Max P/E", 0.0, pe_max, step=1.0, key="p_scr_pe")
+            c3.number_input("Min market cap (₹ crore)", 0, 2_000_000, step=5_000, key="p_scr_mcap")
+            c1, c2, c3 = st.columns(3)
+            c1.slider("Min dividend yield (%)", 0.0, 10.0, step=0.25, key="p_scr_dy")
+            c2.slider("Min ROE (%)", -10.0, 30.0, step=1.0, key="p_scr_roe")
+            c3.toggle("Only within 10% of 52-week high", key="p_scr_near")
+        s = st.session_state
+        ok = df["Sector"].isin(s.p_scr_sector)
+        ok &= (df["P/E"] <= s.p_scr_pe) | (df["P/E"].isna() & (s.p_scr_pe >= pe_max))
+        ok &= (df["Mkt cap (₹ cr)"].fillna(0) >= s.p_scr_mcap)
+        ok &= (df["Div. yield"].fillna(0) * 100 >= s.p_scr_dy)
+        ok &= (df["ROE"] * 100 >= s.p_scr_roe) | (df["ROE"].isna() & (s.p_scr_roe <= -10))
+        if s.p_scr_near:
+            ok &= df["From 52W high"] >= -0.10
+        res = df[ok]
+        c1, c2 = st.columns([3, 1])
+        c1.markdown(f'<div class="sec-title2" style="margin-top:6px">{len(res)} of {len(df)} banks match</div>',
+                    unsafe_allow_html=True)
+        sort_opts = ["Mkt cap (₹ cr)", "P/E", "P/B", "Div. yield", "ROE", "Day %", "From 52W high"]
+        c2.selectbox("Sort by", [o for o in sort_opts if o in res.columns], key="p_scr_sort")
+        show_cols = ["Sector", "Name", "Price", "Day %", "Mkt cap (₹ cr)", "P/E", "P/B", "Div. yield", "ROE", "From 52W high"]
+        res = res.sort_values(s.p_scr_sort, ascending=s.p_scr_sort in ("P/E", "P/B"))
+        st.dataframe(res[[c for c in show_cols if c in res.columns]].style.format(
+            {"Price": "₹{:,.2f}", "Day %": "{:+.2%}", "Mkt cap (₹ cr)": "{:,.0f}", "P/E": "{:.1f}", "P/B": "{:.2f}",
+             "Div. yield": "{:.2%}", "ROE": "{:.1%}", "From 52W high": "{:+.1%}"}, na_rep="–"), width="stretch", height=420)
+        pl = res.dropna(subset=["P/B", "ROE"])
+        if len(pl) >= 2:
+            fig = px.scatter(pl.reset_index(names="Bank"), x="P/B", y="ROE", size=pl["Mkt cap (₹ cr)"].fillna(1).clip(lower=1).values,
+                             color="Sector", text="Bank", color_discrete_map={"PSU": "#16827b", "Private": "#285780"},
+                             title="Valuation vs profitability (bubble size = market cap)")
+            fig.update_traces(textposition="top center")
+            fig.update_layout(yaxis_tickformat=".0%", xaxis_title="Price-to-book (x)", yaxis_title="Return on equity")
+            chart(fig, 460)
+        bl = []
+        if res["P/B"].notna().any():
+            bl.append(f"Cheapest on book value: <b>{res['P/B'].idxmin()}</b> (P/B {res['P/B'].min():.2f}); most expensive: "
+                      f"<b>{res['P/B'].idxmax()}</b> ({res['P/B'].max():.2f}).")
+        if res["ROE"].notna().any():
+            bl.append(f"Most profitable: <b>{res['ROE'].idxmax()}</b> (ROE {res['ROE'].max():.1%}).")
+        if res["Div. yield"].notna().any() and res["Div. yield"].max() > 0:
+            bl.append(f"Highest dividend yield: <b>{res['Div. yield'].idxmax()}</b> ({res['Div. yield'].max():.2%}).")
+        both = res.dropna(subset=["P/B", "ROE"])
+        if len(both):
+            val = (both["ROE"] / both["P/B"]).idxmax()
+            bl.append(f"Best 'value for profitability' (highest ROE per unit of P/B): <b>{val}</b>.")
+        insight("Screener highlights", bl or ["No banks match — loosen the filters."],
+                "For banks, P/B (price ÷ book value) and ROE are the classic pair: a bank earning a higher ROE usually "
+                "deserves a higher P/B. Banks above the trend look expensive, those below look cheap. Fundamentals come "
+                "from Yahoo Finance and can lag the latest quarterly results.")
+
+    elif v == "fundamentals":
+        opts = list(BANK_UNIVERSE)
+        init("p_fund_bank", SYM_TO_NAME.get(BANKS[0], opts[0]))
+        init("p_fund_stmt", "Income statement")
+        c1, c2 = st.columns([2, 1])
+        c1.selectbox("Company", opts, key="p_fund_bank")
+        name = st.session_state.p_fund_bank
+        sym = BANK_UNIVERSE[name]
+        short = sym.replace(".NS", "")
+        try:
+            co = fetch_company(sym)
+        except Exception:
+            co = {}
+        info = co.get("info") or {}
+        if not info and co.get("divs") is None and co.get("income") is None:
+            st.warning("Company fundamentals need Yahoo Finance, which isn't reachable right now.")
+            return
+        r = ratios(info)
+        ind = " · ".join(x for x in [info.get("industry"), "PSU bank" if short in PSU_BANKS else "Private bank"] if x)
+        st.markdown(f'<div class="co-head"><div><div class="co-name">{r["Name"] or name}</div>'
+                    f'<div class="co-sub">NSE: {short} · {ind}</div></div>'
+                    f'<div class="co-px">₹{r["Price"]:,.2f}</div></div>' if np.isfinite(r["Price"]) else
+                    f'<div class="co-head"><div><div class="co-name">{name}</div><div class="co-sub">NSE: {short}</div></div></div>',
+                    unsafe_allow_html=True)
+        fmt = lambda x, f: "–" if x is None or not np.isfinite(x) else f.format(x)
+        cards = [("Market cap", fmt(r["Mkt cap (₹ cr)"], "₹{:,.0f} cr")), ("P/E (trailing)", fmt(r["P/E"], "{:.1f}×")),
+                 ("Price / book", fmt(r["P/B"], "{:.2f}×")), ("EPS (trailing)", fmt(r["EPS"], "₹{:.2f}")),
+                 ("Book value / share", fmt(r["Book value"], "₹{:.2f}")), ("Dividend yield", fmt(r["Div. yield"], "{:.2%}")),
+                 ("Return on equity", fmt(r["ROE"], "{:.1%}")), ("Return on assets", fmt(r["ROA"], "{:.2%}")),
+                 ("Beta", fmt(r["Beta"], "{:.2f}")),
+                 ("52-week range", f'{fmt(r["52W low"], "₹{:,.1f}")} – {fmt(r["52W high"], "₹{:,.1f}")}'),
+                 ("Avg. daily volume", fmt(r["Avg volume"], "{:,.0f}")), ("Forward P/E", fmt(r["Fwd P/E"], "{:.1f}×"))]
+        st.markdown('<div class="fc-grid">' + "".join(f'<div class="fc-card"><div class="fc-lbl">{l}</div>'
+                    f'<div class="fc-val navy" style="font-size:1.25rem">{v_}</div></div>' for l, v_ in cards) + "</div>",
+                    unsafe_allow_html=True)
+        cal = co.get("calendar") or {}
+        ev = []
+        try:
+            ed = cal.get("Earnings Date")
+            ed = ed[0] if isinstance(ed, (list, tuple)) and ed else ed
+            if ed:
+                ev.append(("Next earnings date", pd.Timestamp(ed).strftime("%d %b %Y")))
+            xd = cal.get("Ex-Dividend Date")
+            if xd:
+                ev.append(("Ex-dividend date", pd.Timestamp(xd).strftime("%d %b %Y")))
+        except Exception:
+            pass
+        if ev:
+            st.markdown('<div class="ev-row">' + "".join(f'<div class="ev"><span>{l}</span><b>{v_}</b></div>' for l, v_ in ev)
+                        + "</div>", unsafe_allow_html=True)
+
+        divs = co.get("divs")
+        bullets = []
+        if divs is not None and len(divs):
+            dv = divs.copy()
+            dv.index = pd.to_datetime(dv.index).tz_localize(None) if getattr(dv.index, "tz", None) else pd.to_datetime(dv.index)
+            ann = dv.groupby(dv.index.year).sum().tail(12)
+            fig = go.Figure(go.Bar(x=[str(y) for y in ann.index], y=ann.values, marker_color="#16827b",
+                                   text=[f"₹{x:.2f}" for x in ann.values], textposition="outside"))
+            fig.update_layout(title=f"{short}: dividends per share by year", yaxis_title="₹ per share")
+            chart(fig, 360)
+            yrs_paid = int((ann > 0).sum())
+            bullets.append(f"{short} paid a dividend in <b>{yrs_paid} of the last {len(ann)}</b> years; latest year "
+                           f"<b>₹{ann.iloc[-1]:.2f}</b> per share" + (f" (yield {r['Div. yield']:.2%})." if np.isfinite(r["Div. yield"]) else "."))
+        else:
+            st.info("No dividend history available for this company.")
+
+        st.radio("Financial statement", ["Income statement", "Balance sheet"], key="p_fund_stmt", horizontal=True)
+        stmt = co.get("income") if st.session_state.p_fund_stmt == "Income statement" else co.get("balance")
+        KEY_ROWS = {"Income statement": ["Total Revenue", "Interest Income", "Interest Expense", "Net Interest Income",
+                                         "Operating Revenue", "Pretax Income", "Tax Provision", "Net Income",
+                                         "Net Income Common Stockholders", "Diluted EPS", "Basic EPS"],
+                    "Balance sheet": ["Total Assets", "Cash And Cash Equivalents", "Total Liabilities Net Minority Interest",
+                                      "Total Debt", "Stockholders Equity", "Common Stock Equity", "Tangible Book Value",
+                                      "Ordinary Shares Number"]}[st.session_state.p_fund_stmt]
+        if stmt is not None and len(stmt):
+            stt = stmt.copy()
+            rows_ = [k for k in KEY_ROWS if k in stt.index] or list(stt.index[:12])
+            stt = stt.loc[rows_]
+            stt.columns = [pd.Timestamp(c).strftime("FY %Y") if not isinstance(c, str) else c for c in stt.columns]
+            per_share = [k for k in rows_ if "EPS" in k]
+            counts = [k for k in rows_ if "Shares" in k]
+            disp = stt.astype(float).copy()
+            money_rows = [k for k in rows_ if k not in per_share + counts]
+            disp.loc[money_rows] = disp.loc[money_rows] / 1e7
+            st.dataframe(disp.style.format("{:,.0f}", na_rep="–", subset=pd.IndexSlice[money_rows + counts, :])
+                         .format("₹{:,.2f}", na_rep="–", subset=pd.IndexSlice[per_share, :]), width="stretch")
+            st.caption("Amounts in ₹ crore (EPS in ₹ per share). Source: Yahoo Finance annual statements.")
+            if "Net Income" in stt.index and stt.shape[1] >= 2:
+                ni = stt.loc["Net Income"].astype(float).dropna()
+                if len(ni) >= 2 and ni.iloc[-1] != 0:
+                    g_ = ni.iloc[0] / ni.iloc[1] - 1
+                    bullets.append(f"Net profit in {stt.columns[0]}: <b>₹{ni.iloc[0] / 1e7:,.0f} crore</b>, "
+                                   f"<b>{g_:+.0%}</b> vs the year before.")
+        else:
+            st.info("Financial statements aren't available for this company right now.")
+
+        try:
+            info_all = fetch_info_many(tuple(BANK_UNIVERSE.values()))
+        except Exception:
+            info_all = {}
+        peers = pd.DataFrame({BANK_UNIVERSE_SYM[s]: ratios(i) for s, i in info_all.items() if i}).T
+        if len(peers) and "P/B" in peers:
+            peers["Sector"] = ["PSU" if b in PSU_BANKS else "Private" for b in peers.index]
+            grp = "PSU" if short in PSU_BANKS else "Private"
+            pg = peers[peers["Sector"] == grp]["P/B"].astype(float).dropna().sort_values()
+            if len(pg) >= 2:
+                fig = go.Figure(go.Bar(x=pg.index, y=pg.values, marker_color=["#16827b" if b == short else "#cbd5e1" for b in pg.index],
+                                       text=[f"{x:.2f}×" for x in pg.values], textposition="outside"))
+                fig.update_layout(title=f"Price-to-book vs other {grp} banks", yaxis_title="P/B (×)")
+                chart(fig, 360)
+                if short in pg.index:
+                    med = pg.median()
+                    bullets.append(f"{short} trades at <b>{pg[short]:.2f}× book</b> vs a {grp}-bank median of "
+                                   f"{med:.2f}× → " + ("<b>cheaper</b> than peers." if pg[short] < med else "<b>pricier</b> than peers."))
+        if np.isfinite(r["ROE"]):
+            bullets.append(f"ROE of <b>{r['ROE']:.1%}</b>: every ₹100 of shareholders' money earned ₹{r['ROE'] * 100:.1f} "
+                           "of profit last year. Indian banks above ~15% are generally seen as strong.")
+        insight("Fundamentals in plain words", bullets or ["Limited data available for this company."],
+                "P/E = price ÷ earnings per share (how many years of profit you pay for). P/B = price ÷ book value per "
+                "share — the main valuation yardstick for banks. Data from Yahoo Finance may lag the latest results.")
+
+    elif v == "news":
+        init("p_news_banks", [SYM_TO_NAME[b] for b in BANKS if b in SYM_TO_NAME][:4] or ["State Bank of India"])
+        init("p_news_filter", "All")
+        init("p_news_mkt", True)
+        c1, c2, c3 = st.columns([3, 1.3, 1])
+        c1.multiselect("Banks", list(BANK_UNIVERSE), key="p_news_banks", max_selections=6)
+        c2.radio("Show", ["All", "Positive", "Neutral", "Negative"], key="p_news_filter", horizontal=True)
+        c3.toggle("Market news", key="p_news_mkt", help="Also include NIFTY 50 headlines.")
+        targets = {BANK_UNIVERSE[n].replace(".NS", ""): BANK_UNIVERSE[n] for n in st.session_state.p_news_banks}
+        if st.session_state.p_news_mkt:
+            targets["NIFTY 50"] = INDICES["NIFTY 50"]
+        items, failed = [], []
+        for lab, sym in targets.items():
+            try:
+                for it in fetch_news(sym):
+                    tag, sc = sentiment(it["title"] + " " + it["summary"])
+                    items.append({**it, "who": lab, "tag": tag, "score": sc})
+            except Exception:
+                failed.append(lab)
+        if not items:
+            st.warning("No headlines available — Yahoo Finance news isn't reachable right now." if failed else
+                       "No recent headlines for the selected banks.")
+            return
+        news = pd.DataFrame(items).drop_duplicates(subset=["title"])
+        news["t"] = pd.to_datetime(news["time"], utc=True, errors="coerce")
+        news = news.sort_values("t", ascending=False, na_position="last")
+        cnt = news.groupby(["who", "tag"]).size().unstack(fill_value=0).reindex(columns=["Positive", "Neutral", "Negative"], fill_value=0)
+        fig = go.Figure()
+        for tag, col in [("Positive", "#16a34a"), ("Neutral", "#94a3b8"), ("Negative", "#dc2626")]:
+            fig.add_trace(go.Bar(y=cnt.index, x=cnt[tag], name=tag, orientation="h", marker_color=col))
+        fig.update_layout(barmode="stack", title="Headline sentiment by bank", xaxis_title="Number of headlines")
+        chart(fig, max(260, 46 * len(cnt) + 120))
+        show = news if st.session_state.p_news_filter == "All" else news[news["tag"] == st.session_state.p_news_filter]
+        html = ""
+        for _, n in show.head(40).iterrows():
+            summ = n["summary"][:220] + ("…" if len(n["summary"]) > 220 else "")
+            link = f'<a href="{n["link"]}" target="_blank">{n["title"]}</a>' if n["link"] else n["title"]
+            html += (f'<div class="nw"><div class="nw-top"><span class="nw-tag {n["tag"].lower()}">{n["tag"]}</span>'
+                     f'<span class="nw-who">{n["who"]}</span><span class="nw-meta">{n["source"]} · {ago(n["t"])}</span></div>'
+                     f'<div class="nw-title">{link}</div>' + (f'<div class="nw-sum">{summ}</div>' if summ else "") + "</div>")
+        st.markdown(html or '<div class="sec-note">No headlines in this category.</div>', unsafe_allow_html=True)
+        tot = news["tag"].value_counts()
+        mood = news["score"].mean()
+        insight("News mood", [
+            f"<b>{len(news)}</b> recent headlines: <b>{tot.get('Positive', 0)}</b> positive, "
+            f"<b>{tot.get('Neutral', 0)}</b> neutral, <b>{tot.get('Negative', 0)}</b> negative.",
+            "Overall tone: " + ("<b>positive</b>." if mood > 0.15 else "<b>negative</b>." if mood < -0.15 else "<b>mixed / neutral</b>."),
+            (f"Most positive coverage: <b>{(cnt['Positive'] - cnt['Negative']).idxmax()}</b>; most negative: "
+             f"<b>{(cnt['Positive'] - cnt['Negative']).idxmin()}</b>.") if len(cnt) > 1 else "",
+        ], "Sentiment is tagged with a simple keyword method (words like 'surge', 'profit', 'upgrade' vs 'fall', 'loss', "
+           "'downgrade'). It's a quick guide, not a judgement on the stock — always read the headline itself.")
+
+    elif v == "alerts":
+        init("alerts", [])
+        init("p_watch", [SYM_TO_NAME[b] for b in BANKS if b in SYM_TO_NAME] or ["State Bank of India"])
+        st.markdown('<div class="sec-note">Set price targets or % move triggers. The app checks live prices every '
+                    '60 seconds and pops up a notification when one is hit. Alerts work while this app is open in your '
+                    'browser and last for this session.</div>', unsafe_allow_html=True)
+        st.multiselect("Watchlist", list(BANK_UNIVERSE), key="p_watch")
+        CONDS = ["Price rises above (₹)", "Price falls below (₹)", "Day move up by at least (%)",
+                 "Day move down by at least (%)"]
+        with st.form("add_alert", clear_on_submit=True, border=False):
+            st.markdown('<div class="input-heading" style="font-size:1.05rem">New alert</div>', unsafe_allow_html=True)
+            c1, c2, c3, c4 = st.columns([2, 2, 1.2, 1])
+            a_name = c1.selectbox("Bank", list(BANK_UNIVERSE),
+                                  index=list(BANK_UNIVERSE).index(st.session_state.p_watch[0]) if st.session_state.p_watch else 0)
+            a_cond = c2.selectbox("Condition", CONDS)
+            a_val = c3.number_input("Value", min_value=0.0, value=100.0, step=0.5)
+            c4.write("")
+            if c4.form_submit_button("Add alert", type="primary", width="stretch"):
+                st.session_state.alerts.append({"id": f"{len(st.session_state.alerts)}-{_dt.now().timestamp():.0f}",
+                                                "name": a_name, "cond": a_cond, "value": float(a_val),
+                                                "created": _dt.now().strftime("%d %b %H:%M"), "triggered": None})
+                st.toast(f"Alert added for {BANK_UNIVERSE[a_name].replace('.NS', '')}", icon="✅")
+
+        def remove_alert(aid):
+            st.session_state.alerts = [a for a in st.session_state.alerts if a["id"] != aid]
+
+        def clear_triggered():
+            st.session_state.alerts = [a for a in st.session_state.alerts if not a["triggered"]]
+
+        @st.fragment(run_every=60)
+        def monitor():
+            alerts = st.session_state.alerts
+            names = list(dict.fromkeys(list(st.session_state.p_watch) + [a["name"] for a in alerts]))
+            if not names:
+                st.info("Add banks to your watchlist or create an alert to start monitoring.")
+                return
+            q, src = get_quotes({n: BANK_UNIVERSE[n] for n in names})
+            now = market_status()[1]
+            for a in alerts:
+                if a["triggered"] or a["name"] not in q.index:
+                    continue
+                row = q.loc[a["name"]]
+                hit = {CONDS[0]: row["last"] >= a["value"], CONDS[1]: row["last"] <= a["value"],
+                       CONDS[2]: row["pct"] * 100 >= a["value"], CONDS[3]: row["pct"] * 100 <= -a["value"]}[a["cond"]]
+                if hit:
+                    a["triggered"] = now.strftime("%d %b %H:%M")
+                    st.toast(f"🔔 {BANK_UNIVERSE[a['name']].replace('.NS', '')}: {a['cond'].split(' (')[0].lower()} "
+                             f"{a['value']:g} — now ₹{row['last']:,.2f} ({row['pct']:+.2%})", icon="🔔")
+            st.markdown(f'<div class="al-status"><span class="mk-dot" style="background:{"#22c55e" if src == "live" else "#f59e0b"}">'
+                        f'</span>Monitoring {len([a for a in alerts if not a["triggered"]])} active alert(s) · last check '
+                        f'{now:%H:%M:%S} IST · {"live prices" if src == "live" else "offline: last closes"}</div>',
+                        unsafe_allow_html=True)
+            if alerts:
+                st.markdown('<div class="sec-title2">Your alerts</div>', unsafe_allow_html=True)
+                for a in alerts:
+                    row = q.loc[a["name"]] if a["name"] in q.index else None
+                    sym = BANK_UNIVERSE[a["name"]].replace(".NS", "")
+                    if row is not None and "Price" in a["cond"]:
+                        gap = a["value"] - row["last"]
+                        dist = f"now ₹{row['last']:,.2f} · {abs(gap):,.2f} away ({abs(gap) / row['last']:.1%})"
+                    elif row is not None:
+                        dist = f"today {row['pct']:+.2%}"
+                    else:
+                        dist = "no price yet"
+                    status = (f'<span class="al-chip hit">Triggered {a["triggered"]}</span>' if a["triggered"]
+                              else '<span class="al-chip wait">Waiting</span>')
+                    c1, c2 = st.columns([6, 1])
+                    unit = "₹" if "Price" in a["cond"] else ""
+                    pct = "%" if "%" in a["cond"] else ""
+                    c1.markdown(f'<div class="al-row"><b>{sym}</b><span>{a["cond"].split(" (")[0]} {unit}{a["value"]:g}{pct}</span>'
+                                f'<span class="al-dist">{dist}</span>{status}</div>', unsafe_allow_html=True)
+                    c2.button("Remove", key=f"rm_{a['id']}", on_click=remove_alert, args=(a["id"],), width="stretch")
+                if any(a["triggered"] for a in alerts):
+                    st.button("Clear triggered alerts", key="clr_alerts", on_click=clear_triggered)
+            wl = [n for n in st.session_state.p_watch if n in q.index]
+            if wl:
+                st.markdown('<div class="sec-title2">Watchlist digest</div>', unsafe_allow_html=True)
+                cols = st.columns(min(len(wl), 4), gap="medium")
+                for i, n in enumerate(wl):
+                    sym = BANK_UNIVERSE[n].replace(".NS", "")
+                    spark = prices_all[sym].iloc[-60:] if sym in prices_all.columns else None
+                    cols[i % len(cols)].markdown(quote_card(sym, n, q.loc[n], spark), unsafe_allow_html=True)
+                dig = q.loc[wl, ["last", "chg", "pct"]].rename(columns={"last": "Price (₹)", "chg": "Change (₹)", "pct": "Change (%)"})
+                dig["Change (%)"] = (dig["Change (%)"] * 100).round(2)
+                dig["Active alerts"] = [sum(1 for a in alerts if a["name"] == n and not a["triggered"]) for n in wl]
+                dig.insert(0, "Symbol", [BANK_UNIVERSE[n].replace(".NS", "") for n in wl])
+                st.download_button("Download watchlist digest (CSV)", dig.round(2).to_csv(index_label="Bank").encode(),
+                                   f"watchlist_digest_{now:%Y%m%d_%H%M}.csv", "text/csv")
+                up_ = [BANK_UNIVERSE[n].replace(".NS", "") for n in wl if q.loc[n, "pct"] > 0]
+                insight("Watchlist digest", [
+                    f"<b>{len(up_)} of {len(wl)}</b> watchlist banks are up: {', '.join(up_) if up_ else 'none'}.",
+                    f"Biggest mover: <b>{BANK_UNIVERSE[q.loc[wl, 'pct'].abs().idxmax()].replace('.NS', '')}</b> "
+                    f"({q.loc[q.loc[wl, 'pct'].abs().idxmax(), 'pct']:+.2%}).",
+                    f"{sum(1 for a in alerts if a['triggered'])} alert(s) triggered this session.",
+                ], "Notifications appear in the corner of the screen. They work while this tab is open; email or phone "
+                   "alerts would need a paid messaging service connected to the app.")
+        monitor()
+
+
+# ===========================================================================
 # ROUTER
 # ===========================================================================
 ticker_tape()
@@ -2362,6 +3034,6 @@ elif view is None:
     page_folder(sec)
 else:
     view_header(sec, view)
-    {"market": page_market, "data": page_data, "portfolio": page_portfolio, "ardl": page_ardl,
+    {"market": page_market, "research": page_research, "data": page_data, "portfolio": page_portfolio, "ardl": page_ardl,
      "algo": page_algo, "compare": page_compare}[sec](view)
     prev_next(sec, view)
