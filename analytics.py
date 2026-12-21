@@ -435,3 +435,87 @@ def portfolio_forecast(prices: pd.DataFrame, weights, horizon: int = 252, n_sims
         "hist_ann_return": float(np.expm1(lr.mean() * TRADING_DAYS)),
         "hist_ann_vol": float(lr.std() * np.sqrt(TRADING_DAYS)),
     }
+
+
+# ----------------------------------------------------------------------------
+# 6. MARKET / BENCHMARK ANALYTICS
+# ----------------------------------------------------------------------------
+def beta_table(rets: pd.DataFrame, mkt: pd.Series, rf: float = 0.0) -> pd.DataFrame:
+    """CAPM statistics of each stock against a market index (daily returns)."""
+    rf_d = (1 + rf) ** (1 / TRADING_DAYS) - 1
+    rows = {}
+    for c in rets.columns:
+        d = pd.concat([rets[c], mkt], axis=1, keys=["r", "m"]).dropna()
+        if len(d) < 30:
+            continue
+        x, y = d["m"] - rf_d, d["r"] - rf_d
+        beta = float(np.cov(y, x, ddof=1)[0, 1] / x.var(ddof=1))
+        alpha = float((y.mean() - beta * x.mean()) * TRADING_DAYS)
+        corr = float(d["r"].corr(d["m"]))
+        act = d["r"] - d["m"]
+        te = float(act.std() * np.sqrt(TRADING_DAYS))
+        up, dn = d["m"] > 0, d["m"] < 0
+        rows[c] = {"Beta": beta, "Alpha (ann.)": alpha, "Correlation": corr, "R²": corr ** 2,
+                   "Tracking error": te,
+                   "Information ratio": float(act.mean() * TRADING_DAYS / te) if te > 0 else np.nan,
+                   "Upside capture": float(d.loc[up, "r"].mean() / d.loc[up, "m"].mean()),
+                   "Downside capture": float(d.loc[dn, "r"].mean() / d.loc[dn, "m"].mean())}
+    return pd.DataFrame(rows).T
+
+
+def calendar_returns(prices: pd.DataFrame) -> pd.DataFrame:
+    """Return for each calendar year. Years not fully covered by the data are marked with *."""
+    p = prices.dropna(how="all").ffill()
+    last = p.groupby(p.index.year).last()
+    prev = last.shift(1)
+    prev.iloc[0] = p.bfill().iloc[0]
+    out = last / prev - 1
+    first_part = p.index[0] > pd.Timestamp(p.index[0].year, 1, 10)
+    last_part = p.index[-1] < pd.Timestamp(p.index[-1].year, 12, 20)
+    out.index = [f"{y}*" if (i == 0 and first_part) or (i == len(out) - 1 and last_part) else str(y)
+                 for i, y in enumerate(out.index)]
+    return out
+
+
+def period_stats(prices: pd.DataFrame, start, end, rf: float = 0.0) -> pd.DataFrame:
+    """Point-to-point statistics between two dates."""
+    p = prices.loc[pd.Timestamp(start):pd.Timestamp(end)]
+    rows = {}
+    for c in p.columns:
+        s = p[c].dropna()
+        if len(s) < 5:
+            continue
+        r = s.pct_change().dropna()
+        yrs = max((s.index[-1] - s.index[0]).days / 365.25, 1 / 365.25)
+        vol = r.std() * np.sqrt(TRADING_DAYS)
+        rows[c] = {"Start": s.iloc[0], "End": s.iloc[-1], "Total return": s.iloc[-1] / s.iloc[0] - 1,
+                   "CAGR": (s.iloc[-1] / s.iloc[0]) ** (1 / yrs) - 1, "Volatility": vol,
+                   "Sharpe": (r.mean() * TRADING_DAYS - rf) / vol if vol > 0 else np.nan,
+                   "Max drawdown": max_drawdown(s)}
+    return pd.DataFrame(rows).T
+
+
+def explorer_metrics(closes: pd.DataFrame, bench: pd.Series | None, rf: float = 0.0) -> pd.DataFrame:
+    """Snapshot metrics for any set of stocks, including 52-week range and beta to a benchmark."""
+    rows = {}
+    bret = bench.pct_change() if bench is not None else None
+    for c in closes.columns:
+        s = closes[c].dropna()
+        if len(s) < 30:
+            continue
+        r = s.pct_change().dropna()
+        yrs = max((s.index[-1] - s.index[0]).days / 365.25, 1 / 365.25)
+        vol = r.std() * np.sqrt(TRADING_DAYS)
+        last_yr = s[s.index > s.index[-1] - pd.DateOffset(years=1)]
+        hi, lo = last_yr.max(), last_yr.min()
+        beta = np.nan
+        if bret is not None:
+            d = pd.concat([r, bret], axis=1).dropna()
+            if len(d) > 30:
+                beta = float(np.cov(d.iloc[:, 0], d.iloc[:, 1])[0, 1] / d.iloc[:, 1].var())
+        rows[c] = {"Last price": s.iloc[-1], "Return": s.iloc[-1] / s.iloc[0] - 1,
+                   "CAGR": (s.iloc[-1] / s.iloc[0]) ** (1 / yrs) - 1, "Volatility": vol,
+                   "Sharpe": (r.mean() * TRADING_DAYS - rf) / vol if vol > 0 else np.nan,
+                   "Beta": beta, "Max drawdown": max_drawdown(s),
+                   "52W high": hi, "52W low": lo, "From 52W high": s.iloc[-1] / hi - 1}
+    return pd.DataFrame(rows).T

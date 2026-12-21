@@ -33,6 +33,7 @@ ARDL_FORMS = ["Log returns (stationary)", "Log prices (levels)"]
 
 # Folder structure: section -> (icon, title, short description)
 SECTIONS = {
+    "market": ("", "Market & NIFTY", "Live prices, comparison with NIFTY, beta, returns by year and a bank explorer."),
     "data": ("", "Data & EDA", "Prices, returns, risk, correlation and drawdowns for the four banks."),
     "portfolio": ("", "Portfolio Optimisation", "Markowitz mean-variance: Max Sharpe, Min Variance, efficient frontier."),
     "ardl": ("", "ARDL Model", "How one bank's returns depend on its own past and on the other banks."),
@@ -73,6 +74,14 @@ VIEWS = {
         ("trades", "Trade log", "Every round-trip trade"),
         ("scoreboard", "Strategy scoreboard", "All strategies on all four banks"),
         ("heatmap", "Parameter heat-map", "How sensitive results are to settings"),
+    ],
+    "market": [
+        ("live", "Live market", "Today's prices, moves and the bank sector heatmap"),
+        ("vs_nifty", "Banks vs NIFTY", "Performance against NIFTY 50, BANK or PSU BANK"),
+        ("beta", "Beta & alpha", "How strongly each bank moves with the market"),
+        ("returns", "Returns by year", "Calendar-year, custom-period and rolling returns"),
+        ("explorer", "Bank explorer", "Compare any of 23 NSE banks with an index"),
+        ("chart", "Candlestick chart", "Price candles, volume and moving averages"),
     ],
     "compare": [
         ("risk", "Risk & return", "Returns and risk in both windows"),
@@ -431,6 +440,35 @@ h1, h2, h3, h4 { font-family: 'Poppins', sans-serif !important; letter-spacing: 
 @keyframes tealWaveA { from { transform:translateX(0); } to { transform:translateX(-1440px); } }
 @keyframes tealWaveB { from { transform:translateX(-1440px); } to { transform:translateX(0); } }
 @media (prefers-reduced-motion: reduce) { .stApp::before, .stApp::after { animation:none; } }
+/* ---------- Market: ticker tape, status, quote cards ---------- */
+.mk-bar { display:flex; align-items:center; gap:12px; background:#0b1a26; border-radius:14px; padding:6px 8px 6px 12px;
+  margin-bottom:16px; box-shadow:0 6px 18px rgba(11,26,38,.18); overflow:hidden; }
+.mk-status { flex:0 0 auto; display:flex; align-items:center; gap:8px; font-size:.8rem; font-weight:600; color:#e2e8f0;
+  background:rgba(255,255,255,.07); border-radius:999px; padding:5px 12px; white-space:nowrap; }
+.mk-bar .mk-status { color:#e2e8f0 !important; }
+.mk-dot { width:9px; height:9px; border-radius:50%; background:#94a3b8; }
+.mk-status.open .mk-dot { background:#22c55e; box-shadow:0 0 0 0 rgba(34,197,94,.7); animation:mkPulse 1.6s infinite; }
+.mk-status.closed .mk-dot { background:#f87171; }
+@keyframes mkPulse { 0% { box-shadow:0 0 0 0 rgba(34,197,94,.6); } 70% { box-shadow:0 0 0 9px rgba(34,197,94,0); }
+  100% { box-shadow:0 0 0 0 rgba(34,197,94,0); } }
+.mk-tape { flex:1; overflow:hidden; white-space:nowrap; mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent); }
+.mk-track { display:inline-flex; gap:34px; padding:6px 0; animation:mkTape 45s linear infinite; }
+.mk-tape:hover .mk-track { animation-play-state:paused; }
+@keyframes mkTape { from { transform:translateX(0); } to { transform:translateX(-50%); } }
+.mk-item { font-size:.88rem; color:#cbd5e1 !important; font-variant-numeric:tabular-nums; }
+.mk-item b { color:#fff !important; font-weight:700; margin-right:8px; }
+.mk-up { color:#16a34a !important; font-weight:700; } .mk-dn { color:#dc2626 !important; font-weight:700; }
+.mk-bar .mk-up { color:#4ade80 !important; } .mk-bar .mk-dn { color:#f87171 !important; }
+.mk-chg { font-size:.82rem; font-weight:600; margin:-2px 0 4px; }
+.mk-chg.pos { color:#15803d; } .mk-chg.neg { color:#b91c1c; }
+.mk-range { display:flex; align-items:center; gap:8px; font-size:.72rem; color:#5b6b7a; margin-top:4px; }
+.mk-rbar { flex:1; height:5px; border-radius:999px; background:linear-gradient(90deg,#fecaca,#e2e8f0,#bbf7d0); position:relative; }
+.mk-rbar i { position:absolute; top:-3px; width:3px; height:11px; border-radius:2px; background:#0b1a26; transform:translateX(-50%); }
+.mk-idx { background:#0b1a26; border-radius:16px; padding:16px 18px; box-shadow:0 6px 18px rgba(11,26,38,.18); }
+.mk-idx-n { font-size:.75rem; letter-spacing:.08em; text-transform:uppercase; color:#94a3b8 !important; font-weight:600; }
+.mk-idx-v { font-family:'Poppins',sans-serif; font-weight:800; font-size:1.6rem; color:#fff !important; margin:4px 0 2px; }
+.mk-idx .mk-up { color:#4ade80 !important; } .mk-idx .mk-dn { color:#f87171 !important; }
+@media (prefers-reduced-motion: reduce) { .mk-track, .mk-status.open .mk-dot { animation:none; } }
 </style>
 """, unsafe_allow_html=True)
 
@@ -689,6 +727,180 @@ st.session_state.p_ardl_x = _saved_x or _others
 
 
 # ---------------------------------------------------------------------------
+# MARKET DATA — NIFTY indices, live quotes, bank universe
+# ---------------------------------------------------------------------------
+INDICES = {"NIFTY 50": "^NSEI", "NIFTY BANK": "^NSEBANK", "NIFTY PSU BANK": "^CNXPSUBANK"}
+BANK_UNIVERSE = {
+    "HDFC Bank": "HDFCBANK.NS", "ICICI Bank": "ICICIBANK.NS", "State Bank of India": "SBIN.NS",
+    "Kotak Mahindra Bank": "KOTAKBANK.NS", "Axis Bank": "AXISBANK.NS", "IndusInd Bank": "INDUSINDBK.NS",
+    "Bank of Baroda": "BANKBARODA.NS", "Punjab National Bank": "PNB.NS", "Canara Bank": "CANBK.NS",
+    "Union Bank of India": "UNIONBANK.NS", "Indian Bank": "INDIANB.NS", "Bank of India": "BANKINDIA.NS",
+    "Bank of Maharashtra": "MAHABANK.NS", "Indian Overseas Bank": "IOB.NS", "UCO Bank": "UCOBANK.NS",
+    "Central Bank of India": "CENTRALBK.NS", "Punjab & Sind Bank": "PSB.NS", "IDFC First Bank": "IDFCFIRSTB.NS",
+    "Federal Bank": "FEDERALBNK.NS", "AU Small Finance Bank": "AUBANK.NS", "Bandhan Bank": "BANDHANBNK.NS",
+    "Yes Bank": "YESBANK.NS", "RBL Bank": "RBLBANK.NS",
+}
+PSU_BANKS = {"SBIN", "BANKBARODA", "PNB", "CANBK", "UNIONBANK", "INDIANB", "BANKINDIA", "MAHABANK", "IOB",
+             "UCOBANK", "CENTRALBK", "PSB"}
+SYM_TO_NAME = {v.replace(".NS", ""): k for k, v in BANK_UNIVERSE.items()}
+BENCH_CSV = Path(__file__).parent / "data" / "benchmarks_5y.csv"
+_ticker_of = {label(t): t for t in tickers}
+
+
+def ticker_of(b: str) -> str:
+    return _ticker_of.get(b, BANK_UNIVERSE.get(SYM_TO_NAME.get(b, ""), f"{b}.NS"))
+
+
+def _field(raw: pd.DataFrame, field: str, syms) -> pd.DataFrame:
+    """Pull one price field out of a yfinance download, whatever its column layout."""
+    syms = list(syms)
+    if isinstance(raw.columns, pd.MultiIndex):
+        lvl0 = raw.columns.get_level_values(0)
+        df = raw[field] if field in lvl0 else raw.xs(field, axis=1, level=1)
+    else:
+        df = raw[[field]].rename(columns={field: syms[0]})
+    df = df.reindex(columns=syms)
+    df.index = pd.to_datetime(df.index)
+    if getattr(df.index, "tz", None) is not None:
+        df.index = df.index.tz_localize(None)
+    return df
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def fetch_closes(syms: tuple, period: str = "5y") -> pd.DataFrame:
+    import yfinance as yf
+    raw = yf.download(list(syms), period=period, interval="1d", auto_adjust=True, progress=False,
+                      threads=False, timeout=15)
+    if raw is None or raw.empty:
+        raise ValueError("Yahoo Finance returned no data.")
+    close = _field(raw, "Close", syms).dropna(axis=1, how="all")
+    if close.empty:
+        raise ValueError("Yahoo Finance returned no prices.")
+    return close.sort_index().ffill()
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def fetch_quotes(syms: tuple) -> pd.DataFrame:
+    import yfinance as yf
+    raw = yf.download(list(syms), period="5d", interval="1d", auto_adjust=False, progress=False,
+                      threads=False, timeout=10)
+    if raw is None or raw.empty:
+        raise ValueError("no quotes")
+    c, h, l = (_field(raw, f, syms) for f in ("Close", "High", "Low"))
+    rows = {}
+    for t in syms:
+        s = c[t].dropna()
+        if len(s) < 2:
+            continue
+        rows[t] = {"last": float(s.iloc[-1]), "prev": float(s.iloc[-2]),
+                   "high": float(h[t].dropna().iloc[-1]), "low": float(l[t].dropna().iloc[-1]), "date": s.index[-1]}
+    if not rows:
+        raise ValueError("no quotes")
+    q = pd.DataFrame.from_dict(rows, orient="index")
+    q["chg"] = q["last"] - q["prev"]
+    q["pct"] = q["last"] / q["prev"] - 1
+    return q
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def fetch_intraday(syms: tuple) -> pd.DataFrame:
+    import yfinance as yf
+    raw = yf.download(list(syms), period="1d", interval="5m", auto_adjust=False, progress=False,
+                      threads=False, timeout=10)
+    if raw is None or raw.empty:
+        raise ValueError("no intraday data")
+    return _field(raw, "Close", syms)
+
+
+@st.cache_data(ttl=900, show_spinner="Loading price history…")
+def fetch_ohlc(sym: str, period: str, interval: str) -> pd.DataFrame:
+    import yfinance as yf
+    raw = yf.download(sym, period=period, interval=interval, auto_adjust=True, progress=False,
+                      threads=False, timeout=15)
+    if raw is None or raw.empty:
+        raise ValueError("no data")
+    df = pd.DataFrame({f: _field(raw, f, (sym,))[sym] for f in ("Open", "High", "Low", "Close", "Volume")})
+    return df.dropna(subset=["Close"])
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _bench_live() -> pd.DataFrame:
+    return fetch_closes(tuple(INDICES.values())).rename(columns={v: k for k, v in INDICES.items()})
+
+
+def load_benchmarks():
+    try:
+        return _bench_live(), "Live · Yahoo Finance"
+    except Exception:
+        if BENCH_CSV.exists():
+            try:
+                return load_csv(BENCH_CSV), "Bundled CSV"
+            except Exception:
+                pass
+    return None, "unavailable"
+
+
+def get_quotes(label_to_sym: dict):
+    """Latest price and day change. Falls back to the last two closes in the loaded data if Yahoo is down."""
+    inv = {v: k for k, v in label_to_sym.items()}
+    try:
+        q = fetch_quotes(tuple(label_to_sym.values()))
+        q.index = [inv[t] for t in q.index]
+        return q, "live"
+    except Exception:
+        rows = {}
+        for lab in label_to_sym:
+            s = None
+            if lab in prices_all.columns:
+                s = prices_all[lab]
+            elif bench_all is not None and lab in bench_all.columns:
+                s = bench_all[lab]
+            elif lab in BANK_UNIVERSE and BANK_UNIVERSE[lab].replace(".NS", "") in prices_all.columns:
+                s = prices_all[BANK_UNIVERSE[lab].replace(".NS", "")]
+            if s is None or s.dropna().shape[0] < 2:
+                continue
+            s = s.dropna()
+            rows[lab] = {"last": s.iloc[-1], "prev": s.iloc[-2], "high": np.nan, "low": np.nan, "date": s.index[-1]}
+        q = pd.DataFrame.from_dict(rows, orient="index")
+        if len(q):
+            q["chg"], q["pct"] = q["last"] - q["prev"], q["last"] / q["prev"] - 1
+        return q, "offline"
+
+
+def market_status():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    now = datetime.now(ZoneInfo("Asia/Kolkata"))
+    is_open = now.weekday() < 5 and (9, 15) <= (now.hour, now.minute) <= (15, 30)
+    return is_open, now
+
+
+bench_raw, bench_note = load_benchmarks()
+if bench_raw is not None:
+    bench_all = bench_raw.reindex(bench_raw.index.union(prices_all.index)).sort_index().ffill().reindex(prices_all.index)
+    bench_all = bench_all.dropna(axis=1, how="all")
+    bench = bench_all.loc[prices.index]
+else:
+    bench_all = bench = None
+BENCH_OPTS = list(bench_all.columns) if bench_all is not None else []
+
+for k, v in {"p_bench": "NIFTY 50", "p_beta_bank": BANKS[0], "p_roll": "1 year", "p_show_nifty": True,
+             "p_exp_banks": [SYM_TO_NAME[b] for b in BANKS if b in SYM_TO_NAME] or ["State Bank of India"],
+             "p_exp_bench": "NIFTY 50", "p_exp_per": "3 years", "p_cs_per": "1 year", "p_cs_int": "Daily",
+             "p_cs_sym": SYM_TO_NAME.get(BANKS[0], "NIFTY 50")}.items():
+    init(k, v)
+if BENCH_OPTS and st.session_state.p_bench not in BENCH_OPTS:
+    st.session_state.p_bench = BENCH_OPTS[0]
+if st.session_state.p_beta_bank not in BANKS:
+    st.session_state.p_beta_bank = BANKS[0]
+_years = sorted({d.year for d in prices_all.index})
+init("p_years", (_years[0], _years[-1]))
+if not (_years[0] <= st.session_state.p_years[0] <= st.session_state.p_years[1] <= _years[-1]):
+    st.session_state.p_years = (_years[0], _years[-1])
+init("p_dates", (prices_all.index[0].date(), prices_all.index[-1].date()))
+
+
+# ---------------------------------------------------------------------------
 # PAGE CHROME
 # ---------------------------------------------------------------------------
 def hero(title: str, subtitle: str, crumb: str | None = None):
@@ -735,8 +947,7 @@ def card_grid(items, cols=3, prefix=""):
 # ===========================================================================
 # HOME
 # ===========================================================================
-BANK_NAMES = {"CENTRALBK": "Central Bank of India", "IOB": "Indian Overseas Bank",
-              "CANBK": "Canara Bank", "UCOBANK": "UCO Bank"}
+BANK_NAMES = dict(SYM_TO_NAME)
 
 
 def sparkline(s: pd.Series, up: bool, w: int = 240, h: int = 52) -> str:
@@ -761,8 +972,22 @@ def page_home():
     <span class="home-pill">{period_label} · {prices.index.min():%d %b %Y} → {prices.index.max():%d %b %Y}</span></div>''',
                 unsafe_allow_html=True)
 
+    # ---- Market snapshot ----
+    iq, src = get_quotes(INDICES)
+    bq, _ = get_quotes({b: ticker_of(b) for b in BANKS})
+    if not iq.empty:
+        st.markdown('<div class="sec-title">Market today</div>', unsafe_allow_html=True)
+        cols = st.columns(len(iq), gap="medium")
+        for c, (lab, row) in zip(cols, iq.iterrows()):
+            up = row["pct"] >= 0
+            c.markdown(f'<div class="mk-idx"><div class="mk-idx-n">{lab}</div><div class="mk-idx-v">{row["last"]:,.2f}</div>'
+                       f'<div class="{"mk-up" if up else "mk-dn"}">{"▲" if up else "▼"} {row["chg"]:+,.2f} '
+                       f'({row["pct"]:+.2%})</div></div>', unsafe_allow_html=True)
+        st.write("")
+
     # ---- Ticker cards ----
-    st.markdown('<div class="sec-title">Your four banks</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="sec-title">Your {len(BANKS)} banks <span class="sec-count">{period_label} return</span></div>',
+                unsafe_allow_html=True)
     cols = st.columns(len(BANKS), gap="medium")
     for col, b in zip(cols, BANKS):
         r = float(stats.loc[b, "Total return"])
@@ -771,7 +996,10 @@ def page_home():
             f'<div class="tick"><div class="tick-top"><div><div class="tick-sym">{b}</div>'
             f'<div class="tick-name">{BANK_NAMES.get(b, "")}</div></div>'
             f'<span class="tick-pill {"up" if up else "down"}">{"▲" if up else "▼"} {r:+.1%}</span></div>'
-            f'<div class="tick-px">₹{prices[b].iloc[-1]:,.2f}</div>{sparkline(prices[b], up)}'
+            f'<div class="tick-px">₹{prices[b].iloc[-1]:,.2f}</div>'
+            + (f'<div class="mk-chg {"pos" if bq.loc[b, "pct"] >= 0 else "neg"}">Today {"▲" if bq.loc[b, "pct"] >= 0 else "▼"} '
+               f'{bq.loc[b, "pct"]:+.2%}</div>' if b in bq.index else "")
+            + f'{sparkline(prices[b], up)}'
             f'<div class="tick-meta"><span>Volatility <b>{stats.loc[b, "Ann. volatility"]:.0%}</b></span>'
             f'<span>Max DD <b>{stats.loc[b, "Max drawdown"]:.0%}</b></span></div></div>',
             unsafe_allow_html=True)
@@ -802,7 +1030,9 @@ def page_home():
     # ---- Quick links ----
     st.write("")
     st.markdown('<div style="height:14px"></div><div class="sec-title">More</div>', unsafe_allow_html=True)
-    q1, q2, _ = st.columns([1, 1, 1], gap="large")
+    q1, q2, q3 = st.columns([1, 1, 1], gap="large")
+    with q3.container(key="quick_market"):
+        st.button("Market & NIFTY  →", key="home_market", on_click=nav, args=("market",), width="stretch")
     with q1.container(key="quick_data"):
         st.button("Data & EDA  →", key="home_data", on_click=nav, args=("data",), width="stretch")
     with q2.container(key="quick_compare"):
@@ -843,6 +1073,11 @@ def page_data(v: str):
         df = prices / prices.iloc[0] * 100 if mode.startswith("Rebased") else prices
         fig = px.line(df, color_discrete_map=color_map, title=f"Share prices — {period_label}",
                       labels={"value": "Index (start = 100)" if mode.startswith("Rebased") else "₹", "variable": ""})
+        if mode.startswith("Rebased") and "NIFTY 50" in BENCH_OPTS:
+            if st.toggle("Show NIFTY 50", key="p_show_nifty"):
+                n50 = bench["NIFTY 50"].dropna()
+                fig.add_trace(go.Scatter(x=n50.index, y=n50 / n50.iloc[0] * 100, name="NIFTY 50",
+                                         line=dict(color="#0b1a26", width=3, dash="dash")))
         fig.update_layout(hovermode="x unified")
         chart(fig, 470)
         tr = stats["Total return"].sort_values(ascending=False)
@@ -1089,9 +1324,12 @@ def page_portfolio(v: str):
            "a cautious investor picks Min Variance, a return-seeker picks Max Sharpe.")
 
     elif v == "growth":
-        g = po["growth"]
+        g = po["growth"].copy()
+        if "NIFTY 50" in BENCH_OPTS:
+            n50 = bench["NIFTY 50"].reindex(g.index).ffill()
+            g["NIFTY 50"] = n50 / bench["NIFTY 50"].dropna().iloc[0]
         fig = px.line(g, title="Growth of ₹1 (in-sample)", labels={"value": "₹", "variable": ""},
-                      color_discrete_sequence=["#285780", "#36877f", "#ad783e"])
+                      color_discrete_sequence=["#285780", "#36877f", "#ad783e", "#0b1a26"])
         fig.update_layout(hovermode="x unified")
         chart(fig, 440)
         fin = g.iloc[-1].sort_values(ascending=False)
@@ -1498,8 +1736,11 @@ def page_algo(v: str):
 
     elif v == "equity":
         eq = pd.DataFrame({"Strategy": capital * bt["equity"], "Buy & Hold": capital * bt["bh"]})
+        if "NIFTY 50" in BENCH_OPTS:
+            n50 = bench["NIFTY 50"].reindex(eq.index).ffill()
+            eq["NIFTY 50"] = capital * n50 / n50.dropna().iloc[0]
         fig = px.line(eq, title=f"Growth of {inr(capital)}", labels={"value": "₹", "variable": ""},
-                      color_discrete_sequence=["#285780", "#36877f"])
+                      color_discrete_sequence=["#285780", "#36877f", "#0b1a26"])
         fig.update_layout(hovermode="x unified")
         chart(fig, 460)
         insight("Money made", [
@@ -1677,8 +1918,443 @@ def page_compare(v: str):
 
 
 # ===========================================================================
+# MARKET & NIFTY
+# ===========================================================================
+def _pct_span(p: float) -> str:
+    up = p >= 0
+    return f'<span class="{"mk-up" if up else "mk-dn"}">{"▲" if up else "▼"} {abs(p):.2f}%</span>'
+
+
+@st.fragment(run_every=60)
+def ticker_tape():
+    syms = {**INDICES, **{b: ticker_of(b) for b in BANKS}}
+    q, src = get_quotes(syms)
+    is_open, now = market_status()
+    status = (f'<div class="mk-status {"open" if is_open else "closed"}"><span class="mk-dot"></span>'
+              f'{"Market open" if is_open else "Market closed"} · {now:%d %b, %H:%M} IST'
+              f'{"" if src == "live" else " · offline data"}</div>')
+    if q.empty:
+        st.markdown(status, unsafe_allow_html=True)
+        return
+    items = "".join(f'<span class="mk-item"><b>{lab}</b>{row["last"]:,.2f} {_pct_span(row["pct"])}</span>'
+                    for lab, row in q.iterrows())
+    st.markdown(f'<div class="mk-bar">{status}<div class="mk-tape"><div class="mk-track">{items}{items}</div></div></div>',
+                unsafe_allow_html=True)
+
+
+def quote_card(lab: str, name: str, row, spark: pd.Series | None, money: bool = True) -> str:
+    up = row["pct"] >= 0
+    px_ = f"₹{row['last']:,.2f}" if money else f"{row['last']:,.2f}"
+    rng = ""
+    if np.isfinite(row.get("high", np.nan)) and np.isfinite(row.get("low", np.nan)) and row["high"] > row["low"]:
+        pos = (row["last"] - row["low"]) / (row["high"] - row["low"]) * 100
+        rng = (f'<div class="mk-range"><span>{row["low"]:,.1f}</span><div class="mk-rbar"><i style="left:{pos:.0f}%"></i>'
+               f'</div><span>{row["high"]:,.1f}</span></div>')
+    sp = sparkline(spark.dropna(), up) if spark is not None and spark.dropna().shape[0] > 3 else ""
+    return (f'<div class="tick"><div class="tick-top"><div><div class="tick-sym">{lab}</div>'
+            f'<div class="tick-name">{name}</div></div>'
+            f'<span class="tick-pill {"up" if up else "down"}">{"▲" if up else "▼"} {row["pct"]:+.2%}</span></div>'
+            f'<div class="tick-px">{px_}</div><div class="mk-chg {"pos" if up else "neg"}">{row["chg"]:+,.2f} today</div>'
+            f'{sp}{rng}</div>')
+
+
+def page_market(v: str):
+    if v == "live":
+        is_open, now = market_status()
+        st.markdown(f'<div class="sec-note">NSE trading hours are 9:15 am – 3:30 pm IST, Monday to Friday (exchange '
+                    f'holidays aside). Prices come from Yahoo Finance, refresh every 60 seconds and may be delayed by up '
+                    f'to 15 minutes. Outside market hours the cards show the last closing session.</div>',
+                    unsafe_allow_html=True)
+
+        @st.fragment(run_every=60)
+        def live_board():
+            bank_syms = {b: ticker_of(b) for b in BANKS}
+            iq, src = get_quotes(INDICES)
+            bq, _ = get_quotes(bank_syms)
+            try:
+                intr = fetch_intraday(tuple(list(INDICES.values()) + list(bank_syms.values())))
+                inv = {**{v_: k for k, v_ in INDICES.items()}, **{v_: k for k, v_ in bank_syms.items()}}
+                intr = intr.rename(columns=inv)
+            except Exception:
+                intr = None
+
+            def spark_for(lab):
+                if intr is not None and lab in intr.columns and intr[lab].dropna().shape[0] > 3:
+                    return intr[lab]
+                if lab in prices_all.columns:
+                    return prices_all[lab].iloc[-60:]
+                if bench_all is not None and lab in bench_all.columns:
+                    return bench_all[lab].iloc[-60:]
+                return None
+
+            if not iq.empty:
+                st.markdown('<div class="sec-title">Indices</div>', unsafe_allow_html=True)
+                cols = st.columns(len(iq), gap="medium")
+                for c, (lab, row) in zip(cols, iq.iterrows()):
+                    c.markdown(quote_card(lab, "NSE index", row, spark_for(lab), money=False), unsafe_allow_html=True)
+            if not bq.empty:
+                st.markdown('<div class="sec-title">Your banks today</div>', unsafe_allow_html=True)
+                cols = st.columns(len(bq), gap="medium")
+                for c, (lab, row) in zip(cols, bq.iterrows()):
+                    c.markdown(quote_card(lab, BANK_NAMES.get(lab, ""), row, spark_for(lab)), unsafe_allow_html=True)
+            when = "intraday (5-minute)" if intr is not None else "last 60 trading days"
+            st.caption(f"Source: {'Yahoo Finance (live)' if src == 'live' else 'last closes in the loaded data (offline)'}"
+                       f" · sparklines: {when} · updated {market_status()[1]:%H:%M:%S} IST")
+            if not bq.empty:
+                n_up = int((bq["pct"] > 0).sum())
+                bullets = [f"<b>{n_up} of {len(bq)}</b> of your banks are up "
+                           f"{'today' if is_open else 'in the latest session'}; "
+                           f"best: <b>{bq['pct'].idxmax()}</b> ({bq['pct'].max():+.2%}), "
+                           f"weakest: <b>{bq['pct'].idxmin()}</b> ({bq['pct'].min():+.2%})."]
+                if "NIFTY 50" in iq.index:
+                    n50 = iq.loc["NIFTY 50", "pct"]
+                    beat = [b for b in bq.index if bq.loc[b, "pct"] > n50]
+                    bullets.append(f"NIFTY 50 is <b>{n50:+.2%}</b>. Beating the market: "
+                                   f"<b>{', '.join(beat) if beat else 'none of your banks'}</b>.")
+                if "NIFTY PSU BANK" in iq.index:
+                    bullets.append(f"The NIFTY PSU BANK index is <b>{iq.loc['NIFTY PSU BANK', 'pct']:+.2%}</b>, "
+                                   "the best quick read on how the whole public-sector banking space is trading.")
+                insight("Market pulse", bullets, "Green ▲ means the price is above yesterday's close, red ▼ below. "
+                        "The bar under each card shows where today's price sits between the day's low and high.")
+        live_board()
+
+        st.markdown('<div class="sec-title" style="margin-top:18px">Bank sector heatmap</div>', unsafe_allow_html=True)
+
+        @st.fragment(run_every=120)
+        def heatmap():
+            uq, src = get_quotes(BANK_UNIVERSE)
+            if src != "live" or len(uq) < 6:
+                st.info("The sector heatmap needs live data from Yahoo Finance, which isn't reachable right now.")
+                return
+            df = uq.reset_index(names="Name")
+            df["Bank"] = df["Name"].map(lambda n: BANK_UNIVERSE[n].replace(".NS", ""))
+            df["Group"] = np.where(df["Bank"].isin(PSU_BANKS), "Public sector banks", "Private banks")
+            df["pct100"] = df["pct"] * 100
+            df["size"] = 1
+            fig = px.treemap(df, path=[px.Constant("Indian banks"), "Group", "Bank"], values="size", color="pct100",
+                             color_continuous_scale=["#b91c1c", "#fca5a5", "#f1f5f9", "#86efac", "#15803d"],
+                             color_continuous_midpoint=0, custom_data=["pct100", "Name"],
+                             title="Today's % change across Indian banks")
+            fig.update_traces(texttemplate="<b>%{label}</b><br>%{customdata[0]:+.2f}%", textfont_size=14,
+                              hovertemplate="<b>%{customdata[1]}</b><br>%{customdata[0]:+.2f}%<extra></extra>")
+            fig.update_layout(coloraxis_colorbar=dict(title="% chg"))
+            chart(fig, 520)
+            g = df.groupby("Group")["pct"].mean()
+            mine = [SYM_TO_NAME.get(b) for b in BANKS]
+            rank = df.sort_values("pct", ascending=False).reset_index(drop=True)
+            ranks = [f"<b>{r.Bank}</b> #{i + 1}" for i, r in rank.iterrows() if r.Name in mine]
+            insight("Across the banking sector", [
+                "Average move today: " + ", ".join(f"<b>{k}</b> {v_:+.2%}" for k, v_ in g.items()) + ".",
+                f"Top gainer: <b>{rank.iloc[0].Bank}</b> ({rank.iloc[0].pct:+.2%}); top loser: "
+                f"<b>{rank.iloc[-1].Bank}</b> ({rank.iloc[-1].pct:+.2%}).",
+                f"Your banks rank (out of {len(rank)}): " + ", ".join(ranks) + "." if ranks else
+                "None of your banks are in this list.",
+            ], "Every box is one bank, all the same size. Green = up today, red = down; the stronger the colour, "
+               "the bigger the move.")
+        heatmap()
+
+    elif v in ("vs_nifty", "beta"):
+        if not BENCH_OPTS:
+            st.warning("NIFTY data isn't available: Yahoo Finance is unreachable and data/benchmarks_5y.csv "
+                       "isn't in the repo. Add that file to use this page.")
+            return
+        bname = st.radio("Compare with", BENCH_OPTS, key="p_bench", horizontal=True)
+        b = bench[bname].dropna()
+        common = prices.index.intersection(b.index)
+        P, B = prices.loc[common], b.loc[common]
+
+        if v == "vs_nifty":
+            rb, bb = P / P.iloc[0] * 100, B / B.iloc[0] * 100
+            fig = go.Figure()
+            for c in BANKS:
+                fig.add_trace(go.Scatter(x=rb.index, y=rb[c], name=c, line=dict(color=color_map[c], width=2)))
+            fig.add_trace(go.Scatter(x=bb.index, y=bb, name=bname, line=dict(color="#0b1a26", width=3.5, dash="dash")))
+            fig.update_layout(title=f"Your banks vs {bname} — {period_label} (start = 100)", hovermode="x unified",
+                              yaxis_title="Value of 100 invested")
+            chart(fig, 460)
+            rel = rb.div(bb, axis=0) * 100
+            fig = px.line(rel, color_discrete_map=color_map, title=f"Relative strength vs {bname}",
+                          labels={"value": "Bank ÷ index (start = 100)", "variable": ""})
+            fig.add_hline(y=100, line_dash="dot", line_color="#0b1a26")
+            fig.update_layout(hovermode="x unified")
+            chart(fig, 380)
+            br = B.iloc[-1] / B.iloc[0] - 1
+            R = P.pct_change().dropna()
+            Rb = B.pct_change().dropna()
+            tbl = pd.DataFrame({"Bank return": P.iloc[-1] / P.iloc[0] - 1, f"{bname} return": br,
+                                "Out/under-performance": P.iloc[-1] / P.iloc[0] - 1 - br,
+                                "Days beating index": (R.gt(Rb, axis=0)).mean(),
+                                "Correlation": R.corrwith(Rb)})
+            st.dataframe(tbl.style.format({c: "{:.1%}" for c in tbl.columns if c != "Correlation"} | {"Correlation": "{:.2f}"})
+                         .map(lambda x: "color:#15803d;font-weight:600" if x > 0 else "color:#b91c1c;font-weight:600",
+                              subset=["Out/under-performance"]), width="stretch")
+            winners = tbl.index[tbl["Out/under-performance"] > 0].tolist()
+            insight(f"Did your banks beat the {bname}?", [
+                f"Over the {win} window the <b>{bname}</b> returned <b>{br:+.1%}</b>.",
+                (f"Beat the index: <b>{', '.join(winners)}</b>. " if winners else "<b>None</b> of your banks beat the index. ")
+                + f"Best relative performer: <b>{tbl['Out/under-performance'].idxmax()}</b> "
+                  f"({tbl['Out/under-performance'].max():+.1%} vs the index).",
+                f"Most closely tied to the index: <b>{tbl['Correlation'].idxmax()}</b> "
+                f"(correlation {tbl['Correlation'].max():.2f}).",
+            ], "In the relative-strength chart a rising line means the bank is outperforming the index; above 100 means "
+               "it has done better than the index since the start of the window.")
+
+        else:
+            bt = an.beta_table(P.pct_change().dropna(), B.pct_change().dropna(), rf)
+            st.dataframe(bt.style.format({"Beta": "{:.2f}", "Alpha (ann.)": "{:+.1%}", "Correlation": "{:.2f}",
+                                          "R²": "{:.2f}", "Tracking error": "{:.1%}", "Information ratio": "{:.2f}",
+                                          "Upside capture": "{:.0%}", "Downside capture": "{:.0%}"}), width="stretch")
+            c1, c2 = st.columns([1, 3])
+            c1.selectbox("Bank for scatter plot", BANKS, key="p_beta_bank")
+            bk = st.session_state.p_beta_bank
+            d = pd.concat([P[bk].pct_change(), B.pct_change()], axis=1, keys=["r", "m"]).dropna() * 100
+            slope, icpt = np.polyfit(d["m"], d["r"], 1)
+            xs = np.linspace(d["m"].min(), d["m"].max(), 50)
+            fig = go.Figure()
+            fig.add_trace(go.Scatter(x=d["m"], y=d["r"], mode="markers", name="Daily returns",
+                                     marker=dict(size=6, color=color_map[bk], opacity=0.45)))
+            fig.add_trace(go.Scatter(x=xs, y=icpt + slope * xs, mode="lines", name=f"Beta = {slope:.2f}",
+                                     line=dict(color="#0b1a26", width=3)))
+            fig.update_layout(title=f"{bk} vs {bname}: daily returns", xaxis_title=f"{bname} daily return (%)",
+                              yaxis_title=f"{bk} daily return (%)")
+            with c2:
+                chart(fig, 440)
+            hi, lo = bt["Beta"].idxmax(), bt["Beta"].idxmin()
+            bb_ = bt.loc[bk]
+            insight("What beta and alpha mean here", [
+                f"<b>{bk}</b> has a beta of <b>{bb_['Beta']:.2f}</b>: when the {bname} moves 1%, {bk} typically moves "
+                f"<b>{bb_['Beta']:.2f}%</b> in the same direction. "
+                + ("That is more than the market — an aggressive stock." if bb_["Beta"] > 1.05 else
+                   "That is less than the market — a defensive stock." if bb_["Beta"] < 0.95 else
+                   "That is roughly in line with the market."),
+                f"Highest beta: <b>{hi}</b> ({bt.loc[hi, 'Beta']:.2f}); lowest: <b>{lo}</b> ({bt.loc[lo, 'Beta']:.2f}). "
+                "PSU bank stocks usually carry high betas because they react strongly to RBI policy, government "
+                "announcements and bad-loan news.",
+                f"Alpha of <b>{bb_['Alpha (ann.)']:+.1%}</b> a year is the return {bk} earned beyond what its beta "
+                f"alone explains (after the {rf:.1%} risk-free rate). Positive alpha = outperformance.",
+                f"R² of <b>{bb_['R²']:.2f}</b> means {bb_['R²']:.0%} of {bk}'s daily moves are explained by the index; "
+                "the rest is bank-specific.",
+            ], "Upside capture of 120% means the stock rose 1.2× as much as the index on up days; downside capture of "
+               "80% means it fell only 0.8× as much on down days. Ideal: high upside, low downside.")
+
+    elif v == "returns":
+        data = prices_all.copy()
+        if "NIFTY 50" in BENCH_OPTS:
+            data["NIFTY 50"] = bench_all["NIFTY 50"]
+        cal = an.calendar_returns(data)
+        yr_num = [int(str(i).rstrip("*")) for i in cal.index]
+        st.select_slider("Years to show", options=_years, key="p_years")
+        y0, y1 = st.session_state.p_years
+        sel = cal[[y0 <= y <= y1 for y in yr_num]]
+        fig = px.imshow(sel.T * 100, text_auto=".1f", aspect="auto", color_continuous_scale="RdYlGn",
+                        color_continuous_midpoint=0, title="Calendar-year returns (%)",
+                        labels=dict(x="Year", y="", color="Return %"))
+        chart(fig, 360)
+        bullets = []
+        if "NIFTY 50" in sel.columns:
+            beats = {b: int((sel[b] > sel["NIFTY 50"]).sum()) for b in BANKS}
+            bullets.append("Years beating NIFTY 50: " + ", ".join(f"<b>{b}</b> {n}/{len(sel)}" for b, n in beats.items()) + ".")
+        best = sel[BANKS].stack()
+        if len(best):
+            bullets.append(f"Best single year: <b>{best.idxmax()[1]}</b> in {best.idxmax()[0]} "
+                           f"(<b>{best.max():+.0%}</b>); worst: <b>{best.idxmin()[1]}</b> in {best.idxmin()[0]} "
+                           f"({best.min():+.0%}).")
+
+        st.markdown('<div class="sec-title2">Custom period</div><div class="sec-note">Pick any start and end date '
+                    'to see the point-to-point return and annualised growth (CAGR).</div>', unsafe_allow_html=True)
+        dr = st.date_input("Start and end date", key="p_dates", min_value=prices_all.index[0].date(),
+                           max_value=prices_all.index[-1].date())
+        if isinstance(dr, (list, tuple)) and len(dr) == 2 and dr[0] < dr[1]:
+            ps = an.period_stats(data, dr[0], dr[1], rf)
+            st.dataframe(ps.style.format({"Start": "{:,.2f}", "End": "{:,.2f}", "Total return": "{:+.1%}",
+                                          "CAGR": "{:+.1%}", "Volatility": "{:.1%}", "Sharpe": "{:.2f}",
+                                          "Max drawdown": "{:.1%}"}), width="stretch")
+            fig = px.bar(ps.reset_index(names="Name"), x="Name", y="CAGR", text_auto="+.1%", color="Name",
+                         color_discrete_map={**color_map, "NIFTY 50": "#0b1a26"},
+                         title=f"CAGR from {dr[0]:%d %b %Y} to {dr[1]:%d %b %Y}")
+            fig.update_layout(showlegend=False, yaxis_tickformat=".0%", xaxis_title="")
+            chart(fig, 360)
+            bullets.append(f"From {dr[0]:%d %b %Y} to {dr[1]:%d %b %Y} the best CAGR was <b>{ps['CAGR'].idxmax()}</b> "
+                           f"({ps['CAGR'].max():+.1%} a year).")
+        else:
+            st.info("Pick both a start and an end date.")
+
+        st.markdown('<div class="sec-title2">Rolling returns</div>', unsafe_allow_html=True)
+        ROLL = {"3 months": 63, "6 months": 126, "1 year": 252}
+        st.radio("Holding period", list(ROLL), key="p_roll", horizontal=True)
+        w = ROLL[st.session_state.p_roll]
+        roll = data.pct_change(w, fill_method=None).dropna(how="all")
+        fig = go.Figure()
+        for c in roll.columns:
+            is_n = c == "NIFTY 50"
+            fig.add_trace(go.Scatter(x=roll.index, y=roll[c], name=c, line=dict(
+                color="#0b1a26" if is_n else color_map.get(c), width=3 if is_n else 1.8, dash="dash" if is_n else None)))
+        fig.add_hline(y=0, line_color="#94a3b8")
+        fig.update_layout(title=f"Rolling {st.session_state.p_roll} return", yaxis_tickformat=".0%", hovermode="x unified")
+        chart(fig, 400)
+        pos = (roll[BANKS] > 0).mean()
+        bullets.append(f"Buying on a random day and holding for {st.session_state.p_roll} made money "
+                       + ", ".join(f"<b>{b}</b> {pos[b]:.0%}" for b in BANKS) + " of the time.")
+        insight("What the returns say", bullets,
+                "Years marked * are partial (the data doesn't cover the full calendar year). CAGR is the steady yearly "
+                "growth rate that would turn the start value into the end value.")
+
+    elif v == "explorer":
+        PER = {"1 year": "1y", "3 years": "3y", "5 years": "5y", "10 years": "10y"}
+        c1, c2, c3 = st.columns([3, 1, 1])
+        c1.multiselect("Banks to compare", list(BANK_UNIVERSE), key="p_exp_banks",
+                       help="23 NSE-listed banks. Pick any combination.")
+        c2.selectbox("Benchmark", list(INDICES), key="p_exp_bench")
+        c3.selectbox("Period", list(PER), key="p_exp_per")
+        names = st.session_state.p_exp_banks
+        if not names:
+            st.info("Pick at least one bank.")
+            return
+        bsym = INDICES[st.session_state.p_exp_bench]
+        syms = tuple(BANK_UNIVERSE[n] for n in names) + (bsym,)
+        try:
+            cl = fetch_closes(syms, PER[st.session_state.p_exp_per])
+            src = "live"
+        except Exception:
+            cl = pd.DataFrame({n.replace(".NS", ""): prices_all[n.replace(".NS", "")] for n in syms
+                               if n.replace(".NS", "") in prices_all.columns})
+            if bench_all is not None and st.session_state.p_exp_bench in bench_all.columns:
+                cl[bsym] = bench_all[st.session_state.p_exp_bench]
+            src = "offline"
+            st.warning("Yahoo Finance isn't reachable, so only banks already in the loaded data are shown.")
+        cl = cl.rename(columns=lambda c: c.replace(".NS", "") if c != bsym else st.session_state.p_exp_bench)
+        bn = st.session_state.p_exp_bench
+        bser = cl[bn] if bn in cl.columns else None
+        banks_ = [c for c in cl.columns if c != bn]
+        if not banks_:
+            st.info("No data for the selected banks.")
+            return
+        reb = cl.apply(lambda s: s / s.dropna().iloc[0] * 100)
+        fig = go.Figure()
+        pal = ["#2563eb", "#f59e0b", "#10b981", "#ef4444", "#8b5cf6", "#0ea5e9", "#d946ef", "#84cc16", "#f97316", "#14b8a6", "#6366f1", "#e11d48"]
+        for i, c in enumerate(banks_):
+            fig.add_trace(go.Scatter(x=reb.index, y=reb[c], name=c, line=dict(width=2, color=pal[i % len(pal)])))
+        if bser is not None:
+            fig.add_trace(go.Scatter(x=reb.index, y=reb[bn], name=bn, line=dict(color="#0b1a26", width=3.5, dash="dash")))
+        fig.update_layout(title=f"Growth of 100 — last {st.session_state.p_exp_per}", hovermode="x unified")
+        chart(fig, 470)
+        m = an.explorer_metrics(cl[banks_], bser, rf)
+        if bser is not None:
+            bm = an.explorer_metrics(cl[[bn]], None, rf)
+            m = pd.concat([m, bm])
+        m.insert(0, "Sector", ["PSU" if i in PSU_BANKS else ("Index" if i == bn else "Private") for i in m.index])
+        st.dataframe(m.style.format({"Last price": "{:,.2f}", "Return": "{:+.1%}", "CAGR": "{:+.1%}",
+                                     "Volatility": "{:.1%}", "Sharpe": "{:.2f}", "Beta": "{:.2f}",
+                                     "Max drawdown": "{:.1%}", "52W high": "{:,.2f}", "52W low": "{:,.2f}",
+                                     "From 52W high": "{:+.1%}"}, na_rep="–"), width="stretch")
+        mb = m.drop(index=bn, errors="ignore")
+        bullets = [f"Best return: <b>{mb['Return'].idxmax()}</b> ({mb['Return'].max():+.0%}); weakest: "
+                   f"<b>{mb['Return'].idxmin()}</b> ({mb['Return'].min():+.0%}) over {st.session_state.p_exp_per}."]
+        if bn in m.index:
+            beat = mb.index[mb["Return"] > m.loc[bn, "Return"]].tolist()
+            bullets.append(f"{len(beat)} of {len(mb)} beat the <b>{bn}</b> ({m.loc[bn, 'Return']:+.0%}).")
+        grp = mb.groupby("Sector")["Return"].mean()
+        if len(grp) > 1:
+            bullets.append("Average return by sector: " + ", ".join(f"<b>{k}</b> {v_:+.0%}" for k, v_ in grp.items()) + ".")
+        near = mb["From 52W high"].idxmax()
+        bullets.append(f"Closest to its 52-week high: <b>{near}</b> ({mb.loc[near, 'From 52W high']:+.1%}).")
+        insight("Explorer summary", bullets, "Beta is measured against the chosen benchmark. 'From 52W high' shows how "
+                "far the price is below its highest level in the past year.")
+
+        if 2 <= len(names) <= 6 and src == "live":
+            def use_banks(n_):
+                st.session_state.p_tickers = ", ".join(BANK_UNIVERSE[x] for x in n_)
+                st.session_state.p_source = "Live – Yahoo Finance"
+                nav("home")
+            st.button(f"Use these {len(names)} banks in every folder  →", key="use_exp", type="primary",
+                      on_click=use_banks, args=(list(names),))
+            st.caption("Reloads Portfolio, ARDL, Algo trading and all other pages with these banks. "
+                       "Change back any time under Settings → Data & assumptions.")
+
+    elif v == "chart":
+        PER = {"6 months": "6mo", "1 year": "1y", "2 years": "2y", "5 years": "5y"}
+        opts = list(INDICES) + list(BANK_UNIVERSE)
+        if st.session_state.p_cs_sym not in opts:
+            st.session_state.p_cs_sym = opts[0]
+        c1, c2, c3 = st.columns([2, 1, 1])
+        c1.selectbox("Stock or index", opts, key="p_cs_sym")
+        c2.selectbox("Period", list(PER), key="p_cs_per")
+        c3.radio("Candles", ["Daily", "Weekly"], key="p_cs_int", horizontal=True)
+        name = st.session_state.p_cs_sym
+        sym = INDICES.get(name, BANK_UNIVERSE.get(name))
+        weekly = st.session_state.p_cs_int == "Weekly"
+        try:
+            df = fetch_ohlc(sym, PER[st.session_state.p_cs_per], "1wk" if weekly else "1d")
+        except Exception:
+            df = None
+        short = name if name in INDICES else sym.replace(".NS", "")
+        if df is None or len(df) < 5:
+            s = prices_all.get(short) if short in prices_all.columns else (
+                bench_all[short] if bench_all is not None and short in bench_all.columns else None)
+            if s is None:
+                st.warning("Live candlestick data isn't available right now, and this stock isn't in the loaded data.")
+                return
+            st.info("Live OHLC data isn't reachable, so a closing-price line is shown instead of candles.")
+            fig = px.line(s, title=f"{name}: closing price")
+            chart(fig, 460)
+            return
+        n_s, n_l = (10, 40) if weekly else (50, 200)
+        ma_s, ma_l = df["Close"].rolling(n_s).mean(), df["Close"].rolling(n_l).mean()
+        fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.76, 0.24], vertical_spacing=0.03)
+        fig.add_trace(go.Candlestick(x=df.index, open=df["Open"], high=df["High"], low=df["Low"], close=df["Close"],
+                                     name=short, increasing_line_color="#16a34a", decreasing_line_color="#dc2626",
+                                     increasing_fillcolor="#16a34a", decreasing_fillcolor="#dc2626"), 1, 1)
+        fig.add_trace(go.Scatter(x=df.index, y=ma_s, name=f"{n_s}-{'week' if weekly else 'day'} MA",
+                                 line=dict(color="#2563eb", width=1.6)), 1, 1)
+        fig.add_trace(go.Scatter(x=df.index, y=ma_l, name=f"{n_l}-{'week' if weekly else 'day'} MA",
+                                 line=dict(color="#f59e0b", width=1.6)), 1, 1)
+        vol_col = np.where(df["Close"] >= df["Open"], "rgba(22,163,74,0.55)", "rgba(220,38,38,0.55)")
+        fig.add_trace(go.Bar(x=df.index, y=df["Volume"], name="Volume", marker_color=vol_col, showlegend=False), 2, 1)
+        yr = df[df.index > df.index[-1] - pd.DateOffset(years=1)]
+        hi52, lo52 = yr["High"].max(), yr["Low"].min()
+        fig.add_hline(y=hi52, line_dash="dot", line_color="#15803d", row=1, col=1,
+                      annotation_text=f"52W high {hi52:,.1f}", annotation_position="top left")
+        fig.add_hline(y=lo52, line_dash="dot", line_color="#b91c1c", row=1, col=1,
+                      annotation_text=f"52W low {lo52:,.1f}", annotation_position="bottom left")
+        fig.update_layout(title=f"{name} — {st.session_state.p_cs_int.lower()} candles", xaxis_rangeslider_visible=False,
+                          hovermode="x unified", legend=dict(orientation="h", y=-0.12))
+        fig.update_yaxes(title_text="Price", row=1, col=1)
+        fig.update_yaxes(title_text="Volume", row=2, col=1)
+        chart(fig, 620)
+        last, prev = df["Close"].iloc[-1], df["Close"].iloc[-2]
+        money = "" if name in INDICES else "₹"
+        cards = [("Last", f"{money}{last:,.2f}", f"{last / prev - 1:+.2%} vs previous candle", "pos" if last >= prev else "neg"),
+                 ("52-week high", f"{money}{hi52:,.2f}", f"{last / hi52 - 1:+.1%} from high", "navy"),
+                 ("52-week low", f"{money}{lo52:,.2f}", f"{last / lo52 - 1:+.1%} above low", "navy"),
+                 ("Avg. volume", f"{df['Volume'].tail(20).mean():,.0f}", f"last 20 {'weeks' if weekly else 'days'}", "navy")]
+        st.markdown('<div class="fc-grid">' + "".join(
+            f'<div class="fc-card"><div class="fc-lbl">{l}</div><div class="fc-val {c}">{v_}</div>'
+            f'<div class="fc-sub">{s_}</div></div>' for l, v_, s_, c in cards) + "</div>", unsafe_allow_html=True)
+        bullets = []
+        if ma_l.notna().any():
+            above = last > ma_l.iloc[-1]
+            bullets.append(f"Price is <b>{'above' if above else 'below'}</b> its {n_l}-{'week' if weekly else 'day'} "
+                           f"moving average ({ma_l.iloc[-1]:,.1f}) → long-term trend looks "
+                           f"<b>{'up' if above else 'down'}</b>.")
+            cross = (ma_s > ma_l).astype(int).diff()
+            lastx = cross[cross != 0].dropna()
+            if len(lastx) and lastx.index[-1] != cross.index[0]:
+                kind = "golden cross (bullish)" if lastx.iloc[-1] > 0 else "death cross (bearish)"
+                bullets.append(f"Most recent moving-average crossover: a <b>{kind}</b> on {lastx.index[-1]:%d %b %Y}.")
+        else:
+            bullets.append(f"Not enough history for the {n_l}-period average — choose a longer period.")
+        bullets.append(f"The price is <b>{last / hi52 - 1:+.1%}</b> from its 52-week high and "
+                       f"<b>{last / lo52 - 1:+.1%}</b> above its 52-week low.")
+        insight("Reading the chart", bullets,
+                "Each candle shows one day (or week): the body runs from open to close, green if it closed higher, red "
+                "if lower; the thin wicks mark the high and low. A golden cross is when the short average climbs above "
+                "the long one; a death cross is the opposite.")
+
+
+# ===========================================================================
 # ROUTER
 # ===========================================================================
+ticker_tape()
 sec, view = st.session_state.section, st.session_state.view
 if sec == "home" or sec not in SECTIONS:
     page_home()
@@ -1686,6 +2362,6 @@ elif view is None:
     page_folder(sec)
 else:
     view_header(sec, view)
-    {"data": page_data, "portfolio": page_portfolio, "ardl": page_ardl,
+    {"market": page_market, "data": page_data, "portfolio": page_portfolio, "ardl": page_ardl,
      "algo": page_algo, "compare": page_compare}[sec](view)
     prev_next(sec, view)
