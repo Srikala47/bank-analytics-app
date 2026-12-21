@@ -346,7 +346,6 @@ section[data-testid="stSidebar"] .sb-foot div { color: #7ca7ac !important; }
 .hero { padding: 6px 0 16px; margin-bottom: 18px; border-bottom: 1px solid #d5dee6; }
 .hero h1 { color: #0b192c !important; font-weight: 800 !important; font-size: 2.2rem !important; line-height: 1.15; margin: 0; padding: 0; }
 .hero p { color: #475569 !important; margin: 6px 0 0; font-size: 1.05rem; }
-.hero .crumb { color: #0b7a7a !important; font-size: 0.86rem; font-weight: 600; margin-bottom: 8px; }
 .hero-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 14px; font-size: 0.86rem; color: #475569; }
 .hero-meta span { display: inline-flex; align-items: center; }
 .hero-meta b { color: #0b192c; font-weight: 600; }
@@ -605,6 +604,21 @@ section.main .stButton button,
 [class*="st-key-sub_"]:hover .stButton button [data-testid="stIconMaterial"] { color:#ffffff !important; }
 [class*="st-key-quick_"] .stButton button { min-height:58px; justify-content:flex-start !important; padding-left:18px !important; }
 [class*="st-key-quick_"] .stButton button [data-testid="stIconMaterial"] { background:#e6f5f5; border-radius:9px; padding:5px; }
+/* ---------- Breadcrumbs ---------- */
+[data-testid="stMain"] .st-key-crumbs { flex-direction: row !important; flex-wrap: wrap; align-items: center; gap: 0 !important; margin-left: -8px; }
+.st-key-crumbs > div { width: auto !important; flex: 0 0 auto !important; display: flex; align-items: center; }
+.st-key-crumbs > div + div::before { content: "›"; color: #94a3b8; font-size: 1.1rem; margin: 0 6px; }
+[data-testid="stMain"] .st-key-crumbs .stButton button {
+  width: auto !important; min-height: 32px !important; padding: 4px 8px !important; border: none !important; border-radius: 8px !important;
+  background: transparent !important; box-shadow: none !important; transform: none !important;
+  align-items: center !important; line-height: 1.4 !important;
+}
+[data-testid="stMain"] .st-key-crumbs .stButton button p { color: #0b7a7a !important; font-size: 0.9rem !important; font-weight: 600 !important; }
+[data-testid="stMain"] .st-key-crumbs .stButton button:hover { background: #dcefee !important; }
+[data-testid="stMain"] .st-key-crumbs .stButton button:hover p { text-decoration: underline; text-underline-offset: 3px; }
+.st-key-crumbs [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+.crumb-now { padding: 4px 8px; font-size: 0.9rem; font-weight: 600; color: #475569; white-space: nowrap; }
+
 /* ---------- Every box lifts on hover, like the folder cards ---------- */
 .tick, .mv-card, .fc-card, .co-head, .range52, .nw, .al-row, .pfc, .gr-card, .pick, [class*="st-key-cw_"], .yr-wrap, .mood {
   position: relative; transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
@@ -1645,11 +1659,10 @@ def live_market_bar():
 # ---------------------------------------------------------------------------
 # PAGE CHROME
 # ---------------------------------------------------------------------------
-def hero(title: str, subtitle: str, crumb: str | None = None, meta: bool = True):
+def hero(title: str, subtitle: str, meta: bool = True):
     dots = "".join(f'<span><i class="dot" style="background:{color_map[b]}"></i><b>{b}</b></span>' for b in BANKS)
-    c = f'<div class="crumb">{crumb}</div>' if crumb else ""
     st.markdown(
-        f'<div class="hero">{c}<h1>{title}</h1><p>{subtitle}</p>'
+        f'<div class="hero"><h1>{title}</h1><p>{subtitle}</p>'
         + (
             f'<div class="hero-meta">{dots}'
             f"<span>{prices.index.min():%d %b %Y} to {prices.index.max():%d %b %Y}, {len(prices)} trading days</span>"
@@ -1662,10 +1675,21 @@ def hero(title: str, subtitle: str, crumb: str | None = None, meta: bool = True)
     )
 
 
+def breadcrumbs(sec: str, vk: str | None = None):
+    """Clickable trail back to Home. They are buttons, not links, so your settings survive the click."""
+    title = SECTIONS[sec][1]
+    with st.container(key="crumbs"):
+        st.button("Home", key="crumb_home", icon=":material/home:", on_click=nav, args=("home",))
+        if vk is not None:
+            st.button(title, key="crumb_section", on_click=nav, args=(sec,))
+        here = title if vk is None else next(l for k, l, _ in VIEWS[sec] if k == vk)
+        st.markdown(f'<div class="crumb-now" aria-current="page">{here}</div>', unsafe_allow_html=True)
+
+
 def view_header(sec: str, vk: str):
-    icon, title, _ = SECTIONS[sec]
     vlabel, vdesc = next((l, d) for k, l, d in VIEWS[sec] if k == vk)
-    hero(vlabel, vdesc, crumb=f"Home  ›  {title}  ›  {vlabel}", meta=sec != "research")
+    breadcrumbs(sec, vk)
+    hero(vlabel, vdesc, meta=sec != "research")
 
 
 def prev_next(sec: str, vk: str):
@@ -1796,6 +1820,7 @@ def page_home():
 def page_folder(sec: str):
     icon, title, desc = SECTIONS[sec]
     items = VIEWS[sec]
+    breadcrumbs(sec)
     st.markdown(
         sec_title(f"{title}", SECTION_ICONS.get(sec, "grid"), f'<span class="sec-count">{len(items)} views</span>') + f'<div class="sec-note">{desc}</div>',
         unsafe_allow_html=True,
