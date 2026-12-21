@@ -141,6 +141,25 @@ VIEWS = {
 # ---------------------------------------------------------------------------
 # STYLING
 # ---------------------------------------------------------------------------
+def star_tile(seed: int, count: int, size: tuple, glints: int, w: int = 900, h: int = 700) -> str:
+    """One seamless tile of stars as an inline image. Every star stays clear of the edges so tiles join invisibly."""
+    rng = np.random.default_rng(seed)
+    tint = ["#ffffff", "#ffffff", "#ffffff", "#a5f3e4", "#b9c6ff", "#ffe3bf"]
+    out = ""
+    for k in range(count):
+        x, y, rad = rng.uniform(16, w - 16), rng.uniform(16, h - 16), rng.uniform(*size)
+        c, o = tint[rng.integers(len(tint))], rng.uniform(0.35, 0.95)
+        if k < glints:  # brighter stars get a soft halo and four thin rays
+            g = rad * rng.uniform(5, 8)
+            out += (f"<circle cx='{x:.0f}' cy='{y:.0f}' r='{rad * 3.2:.1f}' fill='{c}' opacity='.13'/>"
+                    f"<path d='M{x:.1f} {y - g:.1f}L{x + rad * .45:.1f} {y:.1f}L{x:.1f} {y + g:.1f}L{x - rad * .45:.1f} {y:.1f}Z"
+                    f"M{x - g:.1f} {y:.1f}L{x:.1f} {y + rad * .45:.1f}L{x + g:.1f} {y:.1f}L{x:.1f} {y - rad * .45:.1f}Z' fill='{c}' opacity='.75'/>")
+            o = 1
+        out += f"<circle cx='{x:.1f}' cy='{y:.1f}' r='{rad:.2f}' fill='{c}' opacity='{o:.2f}'/>"
+    svg = f"<svg xmlns='http://www.w3.org/2000/svg' width='{w}' height='{h}'>{out}</svg>"
+    return 'url("data:image/svg+xml,' + svg.replace("%", "%25").replace("#", "%23").replace("<", "%3C").replace(">", "%3E") + '")'
+
+
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap');
@@ -446,7 +465,7 @@ section.main .stButton button,
   padding: 5px 12px; font-size: 0.85rem; font-weight: 700; margin: 12px 0 10px;
 }
 [class*="st-key-tile_"] .stButton button {
-  background: linear-gradient(135deg, #00858a 0%, #3C488F 100%) !important;
+  background: linear-gradient(135deg, #007b80 0%, #3C488F 100%) !important;
   border: none !important; min-height: 48px;
 }
 [class*="st-key-tile_"] .stButton button p { color: #ffffff !important; }
@@ -470,7 +489,7 @@ section.main .stButton button,
 }
 [class*="st-key-sub_"] .stButton button p { color: #0b7a7a !important; }
 [class*="st-key-sub_"]:hover .stButton button {
-  background: linear-gradient(135deg, #00858a, #3C488F) !important; border-color: transparent !important;
+  background: linear-gradient(135deg, #007b80, #3C488F) !important; border-color: transparent !important;
 }
 [class*="st-key-sub_"]:hover .stButton button p { color: #ffffff !important; }
 
@@ -504,7 +523,7 @@ section.main .stButton button,
 .pfc-lbl { font-size: 0.75rem; font-weight: 700; color: #64748b; }
 .pfc-val { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 1.7rem; margin-top: 4px; display: flex; align-items: center; gap: 8px; }
 .pfc-val svg { width: 22px; height: 22px; }
-.pos { color: #16a34a; } .neg { color: #dc2626; } .navy { color: #0b192c; } .indigo { color: #3C488F; }
+.pos { color: #15803d; } .neg { color: #dc2626; } .navy { color: #0b192c; } .indigo { color: #3C488F; }
 
 .fc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 4px 0 16px; }
 .fc-card { background: #ffffff; border: 1px solid #cbd7e2; border-radius: 16px; padding: 14px 16px; }
@@ -800,7 +819,7 @@ section[data-testid="stSidebar"] .sb-label { margin: 12px 0 2px 6px; }
 [data-testid="stMain"] .stButton button:not(.st-key-crumbs button):hover, [data-testid="stMain"] .stDownloadButton button:hover { transform: translateY(-3px) !important; box-shadow: 0 10px 22px rgba(0, 128, 128, 0.24) !important; }
 [data-testid="stMain"] .stButton button:not(.st-key-crumbs button):active, [data-testid="stMain"] .stDownloadButton button:active { transform: translateY(0) scale(0.98) !important; box-shadow: none !important; }
 [data-testid="stMain"] button[kind="primary"]:hover, [data-testid="stMain"] button[data-testid="stBaseButton-primary"]:hover {
-  background: linear-gradient(135deg, #00858a, #3C488F) !important; }
+  background: linear-gradient(135deg, #007b80, #3C488F) !important; }
 [data-testid="stMain"] [class*="st-key-tile_"] .stButton button:hover {
   background: linear-gradient(135deg, #006d72, #2f3a78) !important; border-color: transparent !important; }
 [data-testid="stMain"] .stButton button [data-testid="stIconMaterial"] { transition: transform 0.18s ease; }
@@ -818,14 +837,18 @@ section[data-testid="stSidebar"] .stButton button:hover { transform: translateX(
 /* ---------- Animated name: the two i's are candlesticks ---------- */
 .fx { --up: #4ade80; --down: #ff2b24; display: inline-flex; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800;
   letter-spacing: 0.01em; line-height: 1.2; white-space: nowrap; }
-.fx i { position: relative; width: 0.24em; height: 1.2em; margin: 0 0.09em 0 0.07em; --c: var(--up); --d: 0.3s; }
-.fx i.dn { --c: var(--down); --d: 0.75s; }
+.fx i { transform: none; position: relative; width: 0.24em; height: 1.2em; margin: 0 0.09em 0 0.07em; --c: var(--up); --d: 0.3s;
+  animation: fxRise 2.8s ease-in-out 1.7s infinite; }
+.fx i.dn { --c: var(--down); --d: 0.75s; animation-name: fxFall; }
 .fx i::before, .fx i::after { content: ""; position: absolute; background: var(--c); transform-origin: bottom;
   animation: fxGrow 0.6s cubic-bezier(.2,.7,.2,1) backwards; }
 .fx i::before { left: 50%; width: 0.06em; margin-left: -0.03em; top: 0.08em; bottom: 0.12em; animation-delay: var(--d); }
 .fx i::after { left: 0; right: 0; top: 0.25em; bottom: 0.28em; border-radius: 0.06em; animation-delay: calc(var(--d) + 0.25s); }
+/* after growing in, green climbs while red drops, then both return level and it repeats */
+@keyframes fxRise { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-0.24em); } }
+@keyframes fxFall { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(0.24em); } }
 @keyframes fxGrow { from { transform: scaleY(0); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .fx i::before, .fx i::after { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .fx i, .fx i::before, .fx i::after { animation: none !important; } }
 .st-key-bt_hero .fx { font-size: 1.32em; }
 .st-key-bt_hero .fx i::before { background: #ffffff; }
 .st-key-bt_hero .fx i::after { box-shadow: 0 0 0 0.035em #ffffff; }
@@ -913,8 +936,69 @@ section[data-testid="stSidebar"] [data-testid="stTooltipIcon"] svg { stroke: #9c
   .guide-row { flex-direction: column; gap: 2px; }
 }
 @media (prefers-reduced-motion: reduce) { .stApp * { animation: none !important; transition: none !important; } }
+
+/* ---------- Starfield: three layers drifting at different speeds, over soft teal and indigo haze ---------- */
+.stApp {
+  isolation: isolate; color: #0b192c !important;
+  background:
+    radial-gradient(46vw 52vh at 12% 24%, rgba(14, 148, 148, 0.42), transparent 72%),
+    radial-gradient(40vw 46vh at 62% 8%, rgba(74, 91, 196, 0.34), transparent 72%),
+    radial-gradient(44vw 50vh at 88% 62%, rgba(14, 148, 148, 0.26), transparent 72%),
+    radial-gradient(42vw 48vh at 36% 92%, rgba(74, 91, 196, 0.30), transparent 72%),
+    #050d18 !important;
+}
+.stApp::before, .stApp::after, [data-testid="stAppViewContainer"]::before {
+  content: ""; position: fixed; z-index: -1; top: 0; left: 0; width: calc(100vw + 900px); height: calc(100vh + 700px);
+  background-size: 900px 700px; pointer-events: none; will-change: transform;
+}
+.stApp::before { background-image: __FAR__; opacity: 0.75; animation: skyDrift 300s linear infinite; }
+[data-testid="stAppViewContainer"]::before { background-image: __MID__; animation: skyDrift 190s linear infinite, skyTwinkle 7s ease-in-out infinite; }
+.stApp::after { background-image: __NEAR__; animation: skyDrift 120s linear infinite, skyTwinkle 5s ease-in-out -2s infinite; }
+@keyframes skyDrift { to { transform: translate3d(-900px, -700px, 0); } }
+@keyframes skyTwinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  .stApp::before, .stApp::after, [data-testid="stAppViewContainer"]::before { animation: none !important; }
+}
+/* glass: the dark tiles and side panel let the stars through */
+section[data-testid="stSidebar"] { background: rgba(6, 22, 32, 0.80) !important; }
+.st-key-bt_hero { background: rgba(11, 95, 99, 0.62); border: 1px solid rgba(94, 234, 212, 0.30); }
+.mk-command, .st-key-bt_mix, [class*="st-key-sub_"][class*="_lead_"], .mood {
+  background: rgba(9, 24, 42, 0.74); border: 1px solid rgba(148, 178, 208, 0.28) !important; }
+[data-testid="stMain"] .st-key-bt_mix .stButton button { background: rgba(255, 255, 255, 0.06) !important; }
+.byo { border: 1px solid rgba(148, 178, 208, 0.28); }
+/* anything written straight on the sky is light */
+.hero h1, .sec-title, .sec-title2, .input-heading { color: #ffffff !important; }
+.hero p, .sec-note, .hero-meta, .crumb-now { color: #c3d3e0 !important; }
+.hero-meta b, .sec-note b { color: #ffffff; }
+.hero { border-bottom-color: rgba(255, 255, 255, 0.18); }
+.sec-ic { color: #5eead4; }
+[data-testid="stMain"] .st-key-crumbs .stButton button p, [data-testid="stMain"] .st-key-crumbs .stButton button [data-testid="stIconMaterial"] { color: #5eead4 !important; }
+[data-testid="stMain"] .st-key-crumbs .stButton button:hover { background: rgba(94, 234, 212, 0.14) !important; }
+[data-testid="stMain"] [data-testid="stWidgetLabel"] p, [data-testid="stMain"] [data-testid="stWidgetLabel"] label,
+[data-testid="stMain"] [data-testid="stRadio"] label p, [data-testid="stMain"] [data-testid="stCheckbox"] label p,
+[data-testid="stMain"] [data-testid="stCaptionContainer"], [data-testid="stMain"] [data-testid="stCaptionContainer"] p,
+[data-testid="stMain"] [data-testid="stSlider"] *, [data-testid="stMain"] [data-testid="stMarkdownContainer"] > p { color: #dbe7f0 !important; }
+[data-testid="stMain"] [data-testid="stTooltipIcon"] svg { stroke: #9cc7cb !important; }
+/* ...and anything inside a white box stays dark */
+[data-testid="stMain"] [data-testid="stExpander"] [data-testid="stWidgetLabel"] p, [data-testid="stMain"] [data-testid="stExpander"] label p,
+[data-testid="stMain"] [data-testid="stExpander"] [data-testid="stSlider"] *, [data-testid="stMain"] [data-testid="stExpander"] summary,
+[data-testid="stMain"] [data-testid="stExpander"] summary *, [data-testid="stMain"] [data-testid="stExpander"] [data-testid="stMarkdownContainer"] > p,
+[data-testid="stMain"] [data-testid="stMetric"] *, [data-testid="stMain"] .stButton button p, [data-testid="stMain"] .stDownloadButton button p { color: #0b192c !important; }
+[data-testid="stMain"] [data-testid="stMetricLabel"] p { color: #475569 !important; }
+[data-testid="stMain"] button[kind="primary"] p, [data-testid="stMain"] button[data-testid="stBaseButton-primary"] p,
+[data-testid="stMain"] [class*="st-key-tile_"] .stButton button p, [data-testid="stMain"] [class*="st-key-sub_"]:hover .stButton button p,
+[data-testid="stMain"] .st-key-bt_mix .stButton button p { color: #ffffff !important; }
+[data-testid="stSpinner"], [data-testid="stSpinner"] * { color: #dbe7f0 !important; }
+[data-testid="stDateInput"] input { color: #0b192c !important; -webkit-text-fill-color: #0b192c !important; }
+[data-testid="stAlert"] { background: #ffffff; border-radius: 14px; }
+[data-testid="stMain"] [data-testid="stAlert"] [data-testid="stMarkdownContainer"] > p { color: #0b192c !important; }
+/* Streamlit's own toolbar icons (Share, star, GitHub) */
+[data-testid="stToolbarActions"] { filter: brightness(0) invert(1); }
+[data-testid="stHeader"] button, [data-testid="stHeader"] button * { color: #ffffff !important; }
 </style>
-""", unsafe_allow_html=True)
+""".replace("__FAR__", star_tile(7, 170, (0.4, 0.8), 0))
+   .replace("__MID__", star_tile(21, 60, (0.7, 1.2), 7))
+   .replace("__NEAR__", star_tile(42, 22, (1.1, 1.7), 13)), unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
@@ -3441,7 +3525,7 @@ def page_market(v: str):
             a = 0.10 + 0.75 * min(abs(x) / 0.6, 1)  # full colour from ±60%, so one huge year doesn't wash out the rest
             rgb = "21,128,61" if x >= 0 else "185,28,28"
             return (f'<td class="cell{" best" if best else ""}" style="background:rgba({rgb},{a:.2f});'
-                    f'color:{"#ffffff" if a > 0.74 else INK}">{x:+.1%}</td>')
+                    f'color:{"#ffffff" if x < 0 and a > 0.7 else INK}">{x:+.1%}</td>')
 
         rows = ""
         for b in sel.columns:
