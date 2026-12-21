@@ -417,6 +417,20 @@ h1, h2, h3, h4 { font-family: 'Poppins', sans-serif !important; letter-spacing: 
 [class*="st-key-sub_"] .stButton button p { color:#16827b !important; font-weight:700 !important; }
 [class*="st-key-sub_"]:hover .stButton button { background:#16827b !important; }
 [class*="st-key-sub_"]:hover .stButton button p { color:#fff !important; }
+/* ---------- Animated teal waves background ---------- */
+.stApp { background:#eaf5f3 !important; }
+[data-testid="stAppViewContainer"], [data-testid="stMain"], [data-testid="stHeader"], section.main,
+[data-testid="stBottomBlockContainer"] { background:transparent !important; }
+[data-testid="stAppViewContainer"] { position:relative; z-index:1; }
+.stApp::before, .stApp::after { content:""; position:fixed; left:0; bottom:0; width:calc(100% + 1440px);
+  pointer-events:none; z-index:0; background-repeat:repeat-x; background-position:0 100%; will-change:transform; }
+.stApp::before { height:300px; background-size:1440px 300px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 300' preserveAspectRatio='none'%3E%3Cpath d='M0,170 C240,110 480,110 720,170 C960,230 1200,230 1440,170 L1440,300 L0,300 Z' fill='%2316827b' fill-opacity='0.12'/%3E%3C/svg%3E");
+  animation:tealWaveA 34s linear infinite; }
+.stApp::after { height:230px; background-size:1440px 230px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 240' preserveAspectRatio='none'%3E%3Cpath d='M0,130 C240,170 480,170 720,130 C960,90 1200,90 1440,130 L1440,240 L0,240 Z' fill='%2316827b' fill-opacity='0.18'/%3E%3C/svg%3E");
+  animation:tealWaveB 22s linear infinite; }
+@keyframes tealWaveA { from { transform:translateX(0); } to { transform:translateX(-1440px); } }
+@keyframes tealWaveB { from { transform:translateX(-1440px); } to { transform:translateX(0); } }
+@media (prefers-reduced-motion: reduce) { .stApp::before, .stApp::after { animation:none; } }
 </style>
 """, unsafe_allow_html=True)
 
