@@ -300,3 +300,51 @@ def risk_facts(p: pd.Series) -> dict:
     m = p.pct_change(MONTH).dropna()
     return dict(worst=float((p / p.cummax() - 1).min()), bad_month=float(m.quantile(0.05)),
                 vol=float(p.pct_change().std() * np.sqrt(252)), years=(p.index[-1] - p.index[0]).days / 365.25)
+
+
+# ----------------------------------------------------------------------------
+# 6. NUMBERS THAT MATTER — which figures were good clues for each goal
+# ----------------------------------------------------------------------------
+# column: (name, how to print it, which way is better for you: 1 high, -1 low, 0 neither, what it means)
+CLUES = {
+    "gnpa": ("Bad loans (gross NPA)", "{:.1f}%", -1, "Share of all loans that borrowers have stopped repaying."),
+    "nnpa": ("Bad loans not yet covered (net NPA)", "{:.2f}%", -1, "Bad loans left after the money already set aside for them."),
+    "crar": ("Safety capital (CRAR)", "{:.1f}%", 1, "The bank's own money kept to absorb losses. Banks need about 11.5%."),
+    "roa": ("Profit on assets (ROA)", "{:.2f}%", 1, "Profit for each ₹100 of everything the bank holds. About 1% is good."),
+    "roe": ("Profit on owners' money (ROE)", "{:.1f}%", 1, "Profit for each ₹100 that belongs to shareholders."),
+    "nim": ("Net interest margin", "{:.2f}%", 1, "The gap between interest earned on loans and interest paid on deposits."),
+    "cost_income": ("Cost-to-income", "{:.0f}%", -1, "What the bank spends to earn each ₹100. Lower means it is run more tightly."),
+    "growth": ("Loan growth", "{:+.0f}%", 1, "How fast lending grew over the year. Very fast growth can bring bad loans later."),
+    "ldr": ("Loan-to-deposit", "{:.0f}%", 0, "How much of its deposits the bank has lent out. Both very high and very low can be a problem."),
+    "lcr": ("Cash cushion (LCR)", "{:.0f}%", 0, "Cash-like assets against a month of heavy withdrawals. It must stay above 100%."),
+    "pb": ("Price-to-book (P/B)", "{:.2f}", -1, "The price you pay for each ₹1 of net assets. Lower is cheaper."),
+    "ret": ("Share return, last year", "{:+.0f}%", 0, "How the share did over the past year. A big rise can also mean it is now expensive."),
+    "vol": ("Price swings (volatility)", "{:.0f}%", -1, "How much the share price jumps around in a year."),
+}
+# goal: (column to predict, what a high value means, what a low value means)
+GOALS = {
+    "Higher returns": ("ret", "a higher share return", "a lower share return"),
+    "Safety first": ("roa", "a healthier, more profitable bank", "a weaker bank"),
+    "A smoother ride": ("vol", "bigger price swings", "calmer prices"),
+}
+TIERS = ["Look here first", "Check these too", "Less important"]
+
+
+def clue_strength(fund: pd.DataFrame, goal: str) -> pd.DataFrame:
+    """How closely each figure in one year went with the goal in the next year.
+
+    Spearman rank correlation: 0 means no link, 1 or -1 means a perfect one. low/high show the
+    range when any single year is left out, so one unusual year can't create a clue unnoticed."""
+    d = fund.copy()
+    g = d.groupby("bank")
+    d["growth"] = (d["advances"] / g["advances"].shift(1) - 1) * 100
+    d["_next"] = g[GOALS[goal][0]].shift(-1)
+    rows = {}
+    for c in CLUES:
+        x = d[["fy", c, "_next"]].dropna()
+        link = lambda t: float(t[c].corr(t["_next"], method="spearman"))
+        r, each = link(x), [link(x[x["fy"] != y]) for y in x["fy"].unique()]
+        size = round(abs(r), 2)
+        rows[c] = {"link": r, "size": size, "n": len(x), "low": min(each), "high": max(each),
+                   "tier": 0 if size >= 0.5 else 1 if size >= 0.3 else 2}
+    return pd.DataFrame(rows).T.sort_values(["tier", "size"], ascending=[True, False])
