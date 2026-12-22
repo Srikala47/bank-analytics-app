@@ -86,6 +86,7 @@ SECTIONS = {
 VIEWS = {
     "ml": [
         ("advice", "What should I do?", "A suggestion for your money, with the reasons and the risk"),
+        ("clues", "Numbers that matter", "What to look at for returns, safety or calm, and how every bank scores"),
         ("predict", "ML predictions", "What three models expect for each bank"),
         ("tree", "Inside the decision tree", "Follow the yes/no questions for any bank"),
         ("drivers", "What the models look at", "Which clues matter most"),
@@ -1097,6 +1098,16 @@ section[data-testid="stSidebar"] { background: rgba(6, 22, 32, 0.80) !important;
 .todo { background: #ffffff; border: 1px solid #cbd7e2; border-radius: 22px; padding: 24px 28px; height: 100%; box-sizing: border-box; }
 .todo h3 { color: #0b192c !important; font-size: 1.2rem !important; margin: 0 0 12px !important; padding: 0 !important; }
 .todo ol, .todo ul { margin: 0; padding-left: 1.25rem; } .todo li { color: #1e293b; line-height: 1.6; margin: 0 0 9px; }
+.tier { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 1.02rem; color: #0b7a7a; padding: 16px 0 4px; border-top: 1px solid #cbd7e2; }
+.tier:first-child { border-top: 0; } .tier + .sg-r { border-top: 0; }
+.cl-ax { height: 12px; border-radius: 6px; background: #eef2f6; overflow: hidden; } .cl-ax i { display: block; height: 100%; border-radius: 6px; }
+.cl-w { background: #ffffff; border: 1px solid #cbd7e2; border-radius: 22px; padding: 14px 20px; overflow-x: auto; }
+.cl-t { width: 100%; border-collapse: collapse; font-size: 0.95rem; color: #0b192c; font-variant-numeric: tabular-nums; }
+.cl-t th { text-align: right; padding: 10px 14px; border: 0; border-bottom: 1px solid #cbd7e2; white-space: nowrap; }
+.cl-t td { text-align: right; padding: 10px 14px; border: 0; border-bottom: 1px solid #e6edf2; white-space: nowrap; }
+.cl-t th:first-child, .cl-t td:first-child { text-align: left; } .cl-t tr:last-child td { border-bottom: 0; }
+.cl-t td.b { background: #dcfce7; font-weight: 700; } .cl-t td.w { background: #fee2e2; }
+.cl-t td.t { color: #0b7a7a; font-weight: 700; padding-top: 16px; }
 .fine { color: #b9cad8; font-size: 0.88rem; line-height: 1.55; max-width: 110ch; }
 .vl { display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); gap: 18px; }
 .vl-c { background: #ffffff; border: 1px solid #cbd7e2; border-top: 4px solid var(--c); border-radius: 22px; padding: 20px 22px; }
@@ -1528,7 +1539,7 @@ def ico(name: str, size: int = 20, color: str = "currentColor", sw: float = 2) -
 SECTION_ICONS = {"ml": "sparkle", "market": "candle", "research": "search", "data": "table", "portfolio": "pie", "ardl": "activity",
                  "algo": "cpu", "compare": "compare"}
 VIEW_ICONS = {
-    "ml": {"advice": "target", "predict": "cpu", "tree": "layers", "drivers": "bars", "score": "shield"},
+    "ml": {"advice": "target", "clues": "search", "predict": "cpu", "tree": "layers", "drivers": "bars", "score": "shield"},
     "data": {"prices": "line", "stats": "table", "corr": "link", "dist": "bars", "dd": "down", "download": "download"},
     "portfolio": {"frontier": "target", "weights": "pie", "scorecard": "award", "growth": "line",
                   "forecast": "sparkle", "inputs": "sliders"},
@@ -1756,9 +1767,9 @@ def page_welcome():
     for k, (t, d, btn, go_) in enumerate([
         ("Is this share expensive right now?", "Live P/E and P/B, compared with the bank's own past.", "See live P/E and P/B", ("market", "value")),
         ("How much could I lose?", "The worst falls so far, and how long they took to recover.", "See the worst falls", ("data", "dd")),
+        ("Which numbers should I look at?", "What matters most for returns, safety or calm, and how each bank scores.", "See the numbers that matter", ("ml", "clues")),
         ("What do the models expect next?", "Logistic regression, a decision tree and a random forest, side by side.", "See ML predictions", ("ml", "predict")),
         ("How should I split my money?", "The mix of banks that gave the most return for its risk.", "See the best split", ("portfolio", "frontier")),
-        ("Do trading rules really work?", "Four popular rules tested against simply holding the share.", "See the scoreboard", ("algo", "scoreboard")),
         ("If one bank falls, do the others follow?", "How closely the banks move together, and who leads.", "See the links", ("data", "corr")),
     ]):
         with st.container(key=f"wl_ask{k}"):
@@ -5492,6 +5503,130 @@ def page_advice():
                 "Please speak to a registered adviser before making a big decision.</div>", unsafe_allow_html=True)
 
 
+def bank_figures() -> pd.DataFrame:
+    """Latest figure of every clue (rows) for every chosen bank (columns). Price figures are live, the rest are from the last accounts."""
+    f, (val, _), out = fundamentals(), value_now(BANKS), {}
+    for b in BANKS:
+        p, h = prices_all[b].dropna(), f[f["bank"] == b]
+        yr = p[p.index >= p.index[-1] - pd.DateOffset(years=1)]
+        r = {"pb": val[b]["pb"], "roe": val[b]["roe"], "ret": (yr.iloc[-1] / yr.iloc[0] - 1) * 100,
+             "vol": float(yr.pct_change().std() * np.sqrt(252)) * 100}
+        if len(h) > 1:
+            r.update({c: float(h[c].iloc[-1]) for c in ("gnpa", "nnpa", "crar", "roa", "nim", "cost_income", "ldr", "lcr")})
+            r["growth"] = (h["advances"].iloc[-1] / h["advances"].iloc[-2] - 1) * 100
+        out[b] = r
+    return pd.DataFrame(out).reindex(list(ml.CLUES)).astype(float)
+
+
+def page_clues():
+    init("p_cl_goal", "Safety first")
+    st.radio("What do you want most?", list(ml.GOALS), key="p_cl_goal", horizontal=True)
+    goal = st.session_state.p_cl_goal
+    _, up, down = ml.GOALS[goal]
+    k = ml.clue_strength(fundamentals(), goal)
+    name = lambda c: ml.CLUES[c][0]
+    strong, some = k[k["tier"] == 0], k[k["tier"] <= 1]
+    top = k["size"].astype(float).idxmax()
+
+    head = {
+        "Higher returns": "No single number is a strong clue to next year's share return",
+        "Safety first": "Bad loans and safety capital tell you the most",
+        "A smoother ride": "How the bank handles its loans and cash tells you the most",
+    }[goal] if (goal == "Higher returns") == (len(strong) == 0) else f"{name(top)} tells you the most"
+    insight(head, [
+        f"The closest link is with <b>{name(top)}</b>, at {k.loc[top, 'size']:.2f} out of 1.",
+        "So don't pick a share for one good ratio. Use several together, and pay attention to the price." if not len(strong) else
+        f"<b>{len(strong)} of {len(k)}</b> numbers are strong clues here. The others matter less for this goal.",
+    ], "a longer bar means that number in one year said more about the next year. The app measured this on the four uploaded banks, FY2016 to FY2026.")
+
+    st.markdown(sec_title("What to look at, most useful first", "target"), unsafe_allow_html=True)
+    rows = ""
+    for t, tier in enumerate(ml.TIERS):
+        part = k[k["tier"] == t]
+        if part.empty:
+            continue
+        rows += f'<div class="tier">{tier}</div>'
+        for c, r in part.iterrows():
+            said = f"When it was higher, the next year {"usually" if t == 0 else "sometimes"} brought {up if r['link'] > 0 else down}." if t < 2 else "It said little about the next year."
+            rows += (f'<div class="sg-r"><b>{name(c)}<small>{r["size"]:.2f} out of 1</small></b><div class="cl-ax"><i style="width:{r["size"] * 100:.0f}%;'
+                     f'background:{(TEAL, INDIGO, "#94a3b8")[t]}"></i></div><p>{ml.CLUES[c][3]} {said}</p></div>')
+    st.markdown(f'<div class="sg">{rows}</div>', unsafe_allow_html=True)
+
+    now = bank_figures()
+    st.markdown(sec_title("How every bank scores", "compare") + '<div class="sec-note">Green is the best bank on that number and red is the weakest. '
+                "Rows without colour have no simple better or worse.</div>", unsafe_allow_html=True)
+    body, last = "", None
+    for c in k.index:
+        t = int(k.loc[c, "tier"])
+        if t != last:
+            body += f'<tr><td class="t" colspan="{len(BANKS) + 1}">{ml.TIERS[t]}</td></tr>'
+            last = t
+        x, good = now.loc[c], ml.CLUES[c][2]
+        ok_ = x.dropna()
+        best = worst = None
+        if good and len(ok_) > 1 and ok_.nunique() > 1:
+            best, worst = (ok_ * good).max(), (ok_ * good).min()
+        cell = lambda v_: (f'<td class="{"" if best is None or not np.isfinite(v_) else "b" if v_ * good == best else "w" if v_ * good == worst else ""}">'
+                           + (ml.CLUES[c][1].format(v_) if np.isfinite(v_) else "–") + "</td>")
+        body += f"<tr><td>{name(c)}</td>" + "".join(cell(float(x[b])) for b in BANKS) + "</tr>"
+    st.markdown('<div class="cl-w"><table class="cl-t"><tr><th>Number</th>' + "".join(f"<th>{b}</th>" for b in BANKS) + f"</tr>{body}</table></div>", unsafe_allow_html=True)
+    absent = [SYM_TO_NAME.get(b, b) for b in BANKS if b not in set(fundamentals()["bank"])]
+    if absent:
+        st.markdown(f'<div class="fine">Only price figures and what Yahoo Finance provides are shown for {", ".join(absent)}, because their accounts were not uploaded.</div>', unsafe_allow_html=True)
+
+    # Overall order: average place on the useful numbers that have a clear better direction, for banks that have all of them
+    # Skip a number when the uploaded data points the opposite way to common sense, such as a low P/B for safety
+    want = -1 if goal == "A smoother ride" else 1
+    use = [c for c in some.index if ml.CLUES[c][2] * some.loc[c, "link"] * want > 0]
+    full = [b for b in BANKS if now.loc[use, b].notna().all()] if use else []
+    if len(use) >= 3 and len(full) > 1:
+        place = pd.DataFrame({c: (now.loc[c, full] * ml.CLUES[c][2]).rank(ascending=False) for c in use})
+        w = k.loc[use, "size"].astype(float)
+        avg = (place * w).sum(axis=1) / w.sum()
+        order = avg.sort_values()
+        explain(
+            f"Strongest for this goal: {SYM_TO_NAME.get(order.index[0], order.index[0])}",
+            [f"This ranks the banks on the {len(use)} numbers that were useful clues and where common sense and the data agree on what is better. Stronger clues count for more.",
+             "A good place means better than the other banks here. It doesn't mean the share is cheap or will rise."],
+            [(f"{i}. {SYM_TO_NAME.get(b, b)}", f"average place <b>{x:.1f}</b> of {len(full)}, best on {int((place.loc[b] == 1).sum())} of {len(use)} numbers") for i, (b, x) in enumerate(order.items(), 1)],
+        )
+    else:
+        st.info("The app doesn't name a winner for this goal, because too few numbers were useful clues.")
+
+    st.markdown(sec_title("How each number changed over the years", "line"), unsafe_allow_html=True)
+    init("p_cl_item", "gnpa")
+    st.selectbox("Choose a number", list(ml.CLUES), key="p_cl_item", format_func=name)
+    c = st.session_state.p_cl_item
+    f = fundamentals().copy()
+    f["growth"] = (f["advances"] / f.groupby("bank")["advances"].shift(1) - 1) * 100
+    fig, ends = go.Figure(), {}
+    for b in [b for b in BANKS if b in set(f["bank"])]:
+        h = f[f["bank"] == b].dropna(subset=[c])
+        if len(h):
+            ends[b] = (float(h[c].iloc[0]), float(h[c].iloc[-1]), int(h["fy"].iloc[0]), int(h["fy"].iloc[-1]))
+            fig.add_trace(go.Scatter(x=[f"FY{y % 100}" for y in h["fy"]], y=h[c], name=b, mode="lines+markers", line=dict(color=color_map[b], width=2.6), marker=dict(size=8)))
+    if ends:
+        fig.update_xaxes(type="category", categoryorder="array", categoryarray=[f"FY{y % 100}" for y in sorted(f["fy"].unique())])
+        fig.update_yaxes(ticksuffix="" if c == "pb" else "%")
+        fig.update_layout(title=name(c), hovermode="x unified", legend=dict(orientation="h", y=-0.14))
+        chart(fig, 440)
+        fm = ml.CLUES[c][1]
+        insight("From first year to latest", [f"<b>{b}:</b> {fm.format(a)} in FY{y0 % 100}, {fm.format(z)} in FY{y1 % 100}." for b, (a, z, y0, y1) in ends.items()], ml.CLUES[c][3])
+    else:
+        st.info("None of the banks you've chosen have uploaded accounts, so there is no history to show.")
+
+    r = k.loc[top]
+    explain(
+        "How this was measured",
+        ["For each number, the app lines up every bank in every year with what happened the year after, and checks how closely the two orders match. This is called a Spearman rank correlation.",
+         "0.50 or more is <b>look here first</b>, 0.30 to 0.49 is <b>check these too</b>, and anything lower is <b>less important</b>."],
+        [(name(top), f"link of <b>{r['link']:+.2f}</b> across {int(r['n'])} bank-years"),
+         ("Leaving out any one year", f"the link stays between {r['low']:+.2f} and {r['high']:+.2f}"),
+         ("What was predicted", {"ret": "next year's share return", "roa": "next year's profit on assets (ROA)", "vol": "next year's price swings"}[ml.GOALS[goal][0]])],
+        note="These are only four banks over about ten years, and they all recovered at the same time, which makes some links look stronger than they are. A link also doesn't prove that one thing causes the other.",
+    )
+
+
 def ml_tree_fig(res, spec, b):
     nodes, on = {n["id"]: n for n in res["tree"]}, set(res["path"][b])
     deep = max(n["depth"] for n in nodes.values())
@@ -5525,6 +5660,9 @@ def ml_tree_fig(res, spec, b):
 def page_ml(v: str):
     if v == "advice":
         page_advice()
+        return
+    if v == "clues":
+        page_clues()
         return
     q, spec, res = ml_question()
     if res is None:
