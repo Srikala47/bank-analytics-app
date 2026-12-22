@@ -19,12 +19,13 @@ from plotly.subplots import make_subplots
 import streamlit as st
 
 import analytics as an
+import ml_lab as ml
 
 st.set_page_config(
     page_title="FINLYTIX",
     page_icon="🏦",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
 # ---------------------------------------------------------------------------
@@ -72,6 +73,7 @@ DIVERGING = ["#b91c1c", "#f0b4ae", "#f3f5f7", "#a5d6bb", "#15803d"]
 ARDL_FORMS = ["Log returns (stationary)", "Log prices (levels)"]
 
 SECTIONS = {
+    "ml": ("", "Smart Suggestions", "Buy, hold or sell? Three machine learning models and three plain checks, turned into one clear suggestion."),
     "market": ("", "Market & NIFTY", "Live prices, comparison with NIFTY, beta, returns by year and a bank explorer."),
     "research": ("", "Research & Alerts", "Market movers, a screener, company fundamentals, news sentiment and price alerts."),
     "data": ("", "Data & EDA", "Prices, returns, risk, correlation and drawdowns for your chosen banks."),
@@ -82,6 +84,13 @@ SECTIONS = {
 }
 
 VIEWS = {
+    "ml": [
+        ("advice", "What should I do?", "A suggestion for your money, with the reasons and the risk"),
+        ("predict", "ML predictions", "What three models expect for each bank"),
+        ("tree", "Inside the decision tree", "Follow the yes/no questions for any bank"),
+        ("drivers", "What the models look at", "Which clues matter most"),
+        ("score", "Can you trust them?", "Test results against plain guessing"),
+    ],
     "data": [
         ("prices", "Price trend", "How each bank's share price moved"),
         ("stats", "Risk–return table", "Return, volatility, Sharpe, drawdown"),
@@ -118,6 +127,7 @@ VIEWS = {
         ("heatmap", "Parameter heat-map", "How sensitive results are to settings"),
     ],
     "market": [
+        ("value", "Live P/E and P/B", "Is each share cheap or expensive right now, compared with its own past?"),
         ("live", "Live market", "Today's prices, moves and the bank sector heatmap"),
         ("vs_nifty", "Banks vs NIFTY", "Performance against NIFTY 50, BANK or PSU BANK"),
         ("beta", "Beta & alpha", "How strongly each bank moves with the market"),
@@ -662,9 +672,14 @@ section[data-testid="stSidebar"] .sb-label { margin: 12px 0 2px 6px; }
 [class*="st-key-pg_"] > div:has(.st-key-bt_chart), [class*="st-key-pg_"] > .st-key-bt_chart { grid-column: span 8; grid-row: span 2; }
 [class*="st-key-pg_"] > div:has(.st-key-bt_mix), [class*="st-key-pg_"] > .st-key-bt_mix { grid-column: span 4;  }
 [class*="st-key-pg_"] > div:has(.st-key-bt_notes), [class*="st-key-pg_"] > .st-key-bt_notes { grid-column: span 4;  }
-[class*="st-key-pg_"] > div:has(.st-key-tile_portfolio), [class*="st-key-pg_"] > .st-key-tile_portfolio { grid-column: span 5;  }
+[class*="st-key-pg_"] > div:has(.st-key-tile_ml), [class*="st-key-pg_"] > .st-key-tile_ml { grid-column: span 3;  }
+[class*="st-key-pg_"] > div:has(.st-key-wl_hero), [class*="st-key-pg_"] > .st-key-wl_hero { grid-column: span 5; }
+[class*="st-key-pg_"] > div:has(.st-key-wl_chart), [class*="st-key-pg_"] > .st-key-wl_chart { grid-column: span 7; }
+[class*="st-key-pg_"] > div:has([class*="st-key-wl_who"]), [class*="st-key-pg_"] > [class*="st-key-wl_who"] { grid-column: span 4; }
+[class*="st-key-pg_"] > div:has([class*="st-key-wl_ask"]), [class*="st-key-pg_"] > [class*="st-key-wl_ask"] { grid-column: span 6; }
+[class*="st-key-pg_"] > div:has(.st-key-tile_portfolio), [class*="st-key-pg_"] > .st-key-tile_portfolio { grid-column: span 3;  }
 [class*="st-key-pg_"] > div:has(.st-key-tile_ardl), [class*="st-key-pg_"] > .st-key-tile_ardl { grid-column: span 3;  }
-[class*="st-key-pg_"] > div:has(.st-key-tile_algo), [class*="st-key-pg_"] > .st-key-tile_algo { grid-column: span 4;  }
+[class*="st-key-pg_"] > div:has(.st-key-tile_algo), [class*="st-key-pg_"] > .st-key-tile_algo { grid-column: span 3;  }
 [class*="st-key-pg_"] > div:has(.st-key-tile_market), [class*="st-key-pg_"] > .st-key-tile_market { grid-column: span 3;  }
 [class*="st-key-pg_"] > div:has(.st-key-tile_research), [class*="st-key-pg_"] > .st-key-tile_research { grid-column: span 3;  }
 [class*="st-key-pg_"] > div:has(.st-key-tile_data), [class*="st-key-pg_"] > .st-key-tile_data { grid-column: span 3;  }
@@ -1034,6 +1049,66 @@ section[data-testid="stSidebar"] { background: rgba(6, 22, 32, 0.80) !important;
 .matrix tbody th, .matrix tbody td { white-space: nowrap; }
 .lag-yes { background: #dcfce7; color: #166534; } .lag-no { background: #e8edf2; color: #334155; }
 .lag-tag { display: inline-block; border-radius: 999px; padding: 3px 11px; font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
+/* ---------- Welcome page ---------- */
+[class*="st-key-wl_"] { box-sizing: border-box; height: 100%; justify-content: space-between; }
+.st-key-wl_hero { background: rgba(11, 95, 99, 0.62); border: 1px solid rgba(94, 234, 212, 0.30); border-radius: 26px; padding: 38px 36px 32px; gap: 22px !important; }
+.wl h1 { color: #ffffff !important; font-size: 3.1rem !important; margin: 0 0 20px !important; padding: 0 !important; line-height: 1.1 !important; }
+.wl h2 { color: #ffffff !important; font-size: 1.75rem !important; line-height: 1.25 !important; margin: 0 0 14px !important; padding: 0 !important; }
+.wl p { color: #dcefef; font-size: 1.04rem; line-height: 1.6; margin: 0 0 10px; }
+[data-testid="stMain"] .st-key-wl_hero .stButton button { min-height: 50px; background: transparent !important; border: 1.5px solid rgba(255, 255, 255, 0.55) !important; }
+[data-testid="stMain"] .st-key-wl_hero .stButton button p, [data-testid="stMain"] .st-key-wl_hero .stButton button [data-testid="stIconMaterial"] { color: #ffffff !important; }
+[data-testid="stMain"] .st-key-wl_hero .st-key-wlb_advice button { background: #ffffff !important; }
+[data-testid="stMain"] .st-key-wl_hero .st-key-wlb_advice button p, [data-testid="stMain"] .st-key-wl_hero .st-key-wlb_advice button [data-testid="stIconMaterial"] { color: #0b4a4d !important; }
+.st-key-wl_chart { background: #ffffff; border: 1px solid #cbd7e2; border-radius: 26px; overflow: hidden; justify-content: center; }
+.st-key-wl_chart [data-testid="stPlotlyChart"] { border: 0; border-radius: 0 !important; }
+.story { background: rgba(9, 24, 42, 0.74); border: 1px solid rgba(148, 178, 208, 0.28); border-radius: 26px; padding: 34px 36px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px; }
+.story h3 { color: #ffffff !important; font-size: 1.2rem !important; margin: 0 0 8px !important; padding: 0 !important; line-height: 1.35 !important; }
+.story b.n { display: block; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 2.2rem; line-height: 1.15; color: #5eead4; margin-bottom: 8px; }
+.story b.n.r { color: #fca5a5; }
+.story p { color: #c6d5e1; font-size: 0.98rem; line-height: 1.6; margin: 0; }
+[class*="st-key-wl_who"], [class*="st-key-wl_ask"] { background: #ffffff; border: 1px solid #cbd7e2; border-radius: 22px; padding: 24px 26px 22px; }
+.who h3 { color: #0b192c !important; font-size: 1.22rem !important; margin: 12px 0 6px !important; padding: 0 !important; }
+.who p { color: #475569; font-size: 0.97rem; line-height: 1.55; margin: 0; }
+[class*="st-key-wl_ask"] { padding: 18px 22px; }
+.ask b { display: block; color: #0b192c; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.06rem; margin-bottom: 3px; }
+.ask span { color: #475569; font-size: 0.94rem; line-height: 1.5; }
+
+/* ---------- Suggestions ---------- */
+.vd { border-radius: 26px; padding: 32px 34px; display: grid; grid-template-columns: 7fr 5fr; gap: 40px; align-items: center; background: rgba(9, 24, 42, 0.80); border: 1px solid rgba(148, 178, 208, 0.28); }
+.vd small { color: #b9cad8; font-size: 0.95rem; }
+.vd h2 { color: #ffffff !important; font-size: 2.5rem !important; line-height: 1.12 !important; margin: 6px 0 10px !important; padding: 0 !important; }
+.vd p { color: #d5e2ec; font-size: 1.05rem; line-height: 1.55; margin: 0 0 22px; }
+.vd-bar { position: relative; display: grid; grid-template-columns: 3fr 2fr 3fr; gap: 4px; height: 14px; }
+.vd-bar div { border-radius: 7px; opacity: 0.32; } .vd-bar div.on { opacity: 1; }
+.vd-bar i { position: absolute; top: -7px; width: 6px; height: 28px; margin-left: -3px; border-radius: 3px; background: #ffffff; box-shadow: 0 0 0 3px #0b192c; }
+.vd-key { display: grid; grid-template-columns: 3fr 2fr 3fr; margin-top: 12px; font-size: 0.86rem; color: #b9cad8; text-align: center; }
+.vd-m { display: grid; gap: 12px; }
+.vd-m div { background: rgba(255, 255, 255, 0.08); border-radius: 14px; padding: 14px 18px; color: #c6d5e1; font-size: 0.9rem; line-height: 1.45; }
+.vd-m b { display: block; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.5rem; color: #ffffff; }
+.sg { background: #ffffff; border: 1px solid #cbd7e2; border-radius: 22px; padding: 10px 26px; }
+.sg-r { display: grid; grid-template-columns: 170px 210px 1fr; gap: 24px; align-items: center; padding: 16px 0; border-top: 1px solid #e6edf2; }
+.sg-r:first-child { border-top: 0; }
+.sg-r b { color: #0b192c; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.02rem; } .sg-r small { display: block; color: #64748b; font-size: 0.82rem; font-family: 'Inter', sans-serif; font-weight: 400; }
+.sg-r p { margin: 0; color: #334155; font-size: 0.95rem; line-height: 1.5; }
+.sg-ax { position: relative; height: 12px; border-radius: 6px; background: #eef2f6; }
+.sg-ax::after { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: #94a3b8; }
+.sg-ax i { position: absolute; top: 0; bottom: 0; border-radius: 6px; }
+.sg-r.off .sg-ax i { opacity: 0.35; }
+.todo { background: #ffffff; border: 1px solid #cbd7e2; border-radius: 22px; padding: 24px 28px; height: 100%; box-sizing: border-box; }
+.todo h3 { color: #0b192c !important; font-size: 1.2rem !important; margin: 0 0 12px !important; padding: 0 !important; }
+.todo ol, .todo ul { margin: 0; padding-left: 1.25rem; } .todo li { color: #1e293b; line-height: 1.6; margin: 0 0 9px; }
+.fine { color: #b9cad8; font-size: 0.88rem; line-height: 1.55; max-width: 110ch; }
+.vl { display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); gap: 18px; }
+.vl-c { background: #ffffff; border: 1px solid #cbd7e2; border-top: 4px solid var(--c); border-radius: 22px; padding: 20px 22px; }
+.vl-c h4 { margin: 0 !important; padding: 0 !important; font-size: 1.12rem !important; color: #0b192c !important; }
+.vl-c small { color: #64748b; font-size: 0.86rem; }
+.vl-n { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
+.vl-n div { color: #64748b; font-size: 0.84rem; } .vl-n b { display: block; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.7rem; color: #0b192c; }
+.vl-t { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #86c9a0, #e2e8f0 50%, #eaa29b); position: relative; margin: 6px 0; }
+.vl-t i { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: #0b192c; }
+.vl-e { display: flex; justify-content: space-between; font-size: 0.78rem; color: #64748b; }
+.vl-c p { margin: 12px 0 0; color: #334155; font-size: 0.93rem; line-height: 1.5; }
+@media (max-width: 1000px) { .story, .vd { grid-template-columns: 1fr; gap: 24px; } .sg-r { grid-template-columns: 1fr; gap: 8px; } }
 </style>
 """.replace("__FAR__", star_tile(7, 170, (0.4, 0.8), 0))
    .replace("__MID__", star_tile(21, 60, (0.7, 1.2), 7))
@@ -1252,7 +1327,7 @@ def page_turn(direction: str):
 def _depth(section: str, view: str | None) -> tuple:
     """Position of a page in the menu, so moving on slides one way and going back slides the other."""
     if section not in SECTIONS:
-        return (-1, -1)
+        return (-2, -1) if section == "welcome" else (-1, -1)
     keys = [k for k, _, _ in VIEWS[section]]
     return (list(SECTIONS).index(section), keys.index(view) if view in keys else -1)
 
@@ -1290,7 +1365,7 @@ def init(key, value):
 for _k in [k for k in st.session_state.keys() if str(k).startswith("p_")]:
     st.session_state[_k] = st.session_state[_k]
 
-init("section", "home")
+init("section", "welcome")
 init("open_folders", [])
 init("view", None)
 init("p_period", "1 Year")
@@ -1450,16 +1525,17 @@ def ico(name: str, size: int = 20, color: str = "currentColor", sw: float = 2) -
             f'stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round">{_ICON_PATHS.get(name, "")}</svg>')
 
 
-SECTION_ICONS = {"market": "candle", "research": "search", "data": "table", "portfolio": "pie", "ardl": "activity",
+SECTION_ICONS = {"ml": "sparkle", "market": "candle", "research": "search", "data": "table", "portfolio": "pie", "ardl": "activity",
                  "algo": "cpu", "compare": "compare"}
 VIEW_ICONS = {
+    "ml": {"advice": "target", "predict": "cpu", "tree": "layers", "drivers": "bars", "score": "shield"},
     "data": {"prices": "line", "stats": "table", "corr": "link", "dist": "bars", "dd": "down", "download": "download"},
     "portfolio": {"frontier": "target", "weights": "pie", "scorecard": "award", "growth": "line",
                   "forecast": "sparkle", "inputs": "sliders"},
     "ardl": {"adf": "flask", "model": "layers", "fit": "activity", "diag": "shield", "bounds": "anchor", "lag": "calendar", "lagsum": "table", "output": "file"},
     "algo": {"signals": "pin", "equity": "wallet", "drawdown": "down", "metrics": "table", "trades": "list",
              "scoreboard": "trophy", "heatmap": "flame"},
-    "market": {"live": "radio", "vs_nifty": "compare", "beta": "sigma", "returns": "calendar", "explorer": "search",
+    "market": {"value": "scale", "live": "radio", "vs_nifty": "compare", "beta": "sigma", "returns": "calendar", "explorer": "search",
                "chart": "candle"},
     "research": {"movers": "zap", "screener": "filter", "fundamentals": "building", "news": "news", "alerts": "bell"},
     "compare": {"risk": "scale", "weights": "pie", "ardl": "layers", "trading": "candle"},
@@ -1472,6 +1548,13 @@ def sec_title(text: str, ic: str, extra: str = "", style_: str = "") -> str:
 
 
 TILE_ART = {
+    "ml": (
+        '<svg class="tile-art" viewBox="0 0 240 90" preserveAspectRatio="xMidYMid meet">'
+        '<path d="M120 16 L70 46 M120 16 L170 46 M70 46 L45 76 M170 46 L145 76 M170 46 L195 76" fill="none" stroke="#cbd7e2" stroke-width="3"/>'
+        '<path d="M120 16 L70 46 L95 76" fill="none" stroke="#0E9494" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>'
+        + "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{c}"/>' for x, y, r, c in
+                  [(120, 16, 9, TEAL), (70, 46, 8, TEAL), (170, 46, 8, "#99a5d8"), (45, 76, 7, "#e9a8a2"), (95, 76, 8, "#16a34a"),
+                   (145, 76, 7, "#a5d6bb"), (195, 76, 7, "#e9a8a2")]) + "</svg>"),
     "portfolio": (
         '<svg class="tile-art" viewBox="0 0 240 90" preserveAspectRatio="xMidYMid meet">'
         '<defs><linearGradient id="gpf" x1="0" x2="1"><stop offset="0" stop-color="#0E9494"/><stop offset="1" stop-color="#4A5BC4"/></linearGradient></defs>'
@@ -1506,9 +1589,11 @@ TILE_ART = {
 # ---------------------------------------------------------------------------
 # SIDEBAR — brand, window, folder explorer, settings
 # ---------------------------------------------------------------------------
-NAV_GROUPS = [("Markets", ["market", "research"]), ("Analysis", ["data", "portfolio", "ardl", "algo", "compare"])]
+NAV_GROUPS = [("Decide", ["ml"]), ("Markets", ["market", "research"]), ("Analysis", ["data", "portfolio", "ardl", "algo", "compare"])]
 NAV_ICONS = {
+    "welcome": ":material/waving_hand:",
     "home": ":material/space_dashboard:",
+    "ml": ":material/lightbulb:",
     "market": ":material/candlestick_chart:",
     "research": ":material/travel_explore:",
     "data": ":material/table_chart:",
@@ -1539,6 +1624,15 @@ with st.sidebar:
     st.radio("Analysis window", list(PERIODS), key="p_period", horizontal=True, label_visibility="collapsed",
              on_change=page_turn, args=("fwd",))
     st.markdown('<div class="sb-label">Overview</div>', unsafe_allow_html=True)
+    st.button(
+        "Start here",
+        key="nav_welcome",
+        icon=NAV_ICONS["welcome"],
+        on_click=nav,
+        args=("welcome",),
+        width="stretch",
+        type="primary" if st.session_state.section == "welcome" else "secondary",
+    )
     st.button(
         "Home",
         key="nav_home",
@@ -1594,6 +1688,96 @@ with st.sidebar:
         upload = st.file_uploader("CSV: Date + one column per bank", type="csv") if st.session_state.p_source == "Upload CSV" else None
         st.number_input("Risk-free rate (% p.a.)", 0.0, 15.0, step=0.25, key="p_rf", help="Current 91-day T-bill or 10-yr G-sec yield.")
     sb_footer = st.container()
+
+
+# ===========================================================================
+# WELCOME — drawn before any download, so it opens straight away
+# ===========================================================================
+@st.cache_data(show_spinner=False)
+def fundamentals() -> pd.DataFrame:
+    """Yearly accounts of the four banks, FY2016 to FY2026, from the uploaded Bloomberg and annual report files."""
+    return ml.load_fundamentals()
+
+
+def page_welcome():
+    f = fundamentals()
+    n_banks = f["bank"].nunique()
+    whole = f.groupby("fy").filter(lambda g: g["net_profit"].notna().sum() == n_banks)
+    profit = whole.groupby("fy")["net_profit"].sum()
+    low, end = int(profit.idxmin()), int(profit.index[-1])
+    uco = f[f["bank"] == "UCOBANK"].set_index("fy")
+    iob = f[f["bank"] == "IOB"].set_index("fy")
+
+    with st.container(key="wl_hero"):
+        st.markdown(
+            f'<div class="wl"><h1>{brand()}</h1><h2>Should you buy, keep or sell a PSU bank share?</h2>'
+            "<p>Finlytix looks at the share price, the bank's accounts and three machine learning models. "
+            "Then it gives you one suggestion in plain words and shows how it got there.</p>"
+            "<p>Free to use, and you don't need a finance background.</p></div>",
+            unsafe_allow_html=True,
+        )
+        with st.container():
+            st.button("Tell me what to do with my money", key="wlb_advice", icon=":material/arrow_forward:", on_click=nav, args=("ml", "advice"), width="stretch")
+            st.button("Go to the dashboard", key="wlb_home", icon=":material/space_dashboard:", on_click=nav, args=("home",), width="stretch")
+    with st.container(key="wl_chart"):
+        fig = go.Figure(go.Bar(x=[f"FY{str(y)[2:]}" for y in profit.index], y=profit.values,
+                               marker_color=[GAIN if x >= 0 else LOSS for x in profit], text=[f"{x / 1000:+,.1f}" for x in profit],
+                               textposition="outside", cliponaxis=False, hovertemplate="%{x}: ₹%{y:,.0f} crore<extra></extra>"))
+        fig.update_layout(title="Yearly profit or loss (₹ thousand crore)")
+        fig.update_yaxes(visible=False)
+        chart(fig, 430)
+        st.markdown('<div style="padding:0 26px 20px;color:#64748b;font-size:.86rem">Canara Bank, Central Bank of India, Indian Overseas Bank and UCO Bank added together.</div>', unsafe_allow_html=True)
+
+    st.markdown(sec_title("The story behind it", "news"), unsafe_allow_html=True)
+    st.markdown(
+        '<div class="story">'
+        f'<div><b class="n r">{inr(profit[low])} cr</b><h3>In FY{low}, these banks were in deep trouble</h3>'
+        f"<p>Four government banks lost this much in a single year. At Indian Overseas Bank, about {iob.loc[low, 'gnpa']:.0f} of every 100 rupees lent had turned into a bad loan. "
+        "Many people wrote PSU bank shares off.</p></div>"
+        f'<div><b class="n">{inr(profit[end])} cr</b><h3>By FY{end}, they had turned around</h3>'
+        f"<p>Together they earned this much profit. Bad loans at Indian Overseas Bank fell to {iob.loc[end, 'gnpa']:.1f} in every 100.</p></div>"
+        f'<div><b class="n r">{uco.loc[end, "ret"]:.0f}%</b><h3>But a better bank didn\'t always mean a better share</h3>'
+        f"<p>UCO Bank's profit grew {uco.loc[end, 'net_profit'] / uco.loc[end - 1, 'net_profit'] - 1:.0%} in FY{end}, yet its share lost this much. It had already more than doubled in FY2023, and again in FY2024. "
+        "Knowing when a price has run ahead is hard, and that is why we built Finlytix.</p></div></div>",
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(sec_title("Who it is for", "search"), unsafe_allow_html=True)
+    for k, (ic, t, d, btn, go_) in enumerate([
+        ("pin", "You're buying your first share", "You have some savings and keep hearing about PSU banks. See whether the price is fair and how much you could lose.", "Check a bank", ("ml", "advice")),
+        ("wallet", "You already own bank shares", "You're wondering whether to keep them, add more or sell. Compare your banks and see the best split between them.", "Review my mix", ("portfolio", "weights")),
+        ("flask", "You're studying finance", "You want to see ARDL, Markowitz, backtests and machine learning working on real Indian banks, with the maths shown.", "See the models", ("ml", "score")),
+    ]):
+        with st.container(key=f"wl_who{k}"):
+            st.markdown(f'<div class="who"><span class="sub-ic">{ico(ic, 22)}</span><h3>{t}</h3><p>{d}</p></div>', unsafe_allow_html=True)
+            st.button(btn, key=f"wlb_who{k}", icon=":material/arrow_forward:", on_click=nav, args=go_, width="stretch")
+
+    st.markdown(sec_title("What you can ask it", "target"), unsafe_allow_html=True)
+    for k, (t, d, btn, go_) in enumerate([
+        ("Is this share expensive right now?", "Live P/E and P/B, compared with the bank's own past.", "See live P/E and P/B", ("market", "value")),
+        ("How much could I lose?", "The worst falls so far, and how long they took to recover.", "See the worst falls", ("data", "dd")),
+        ("What do the models expect next?", "Logistic regression, a decision tree and a random forest, side by side.", "See ML predictions", ("ml", "predict")),
+        ("How should I split my money?", "The mix of banks that gave the most return for its risk.", "See the best split", ("portfolio", "frontier")),
+        ("Do trading rules really work?", "Four popular rules tested against simply holding the share.", "See the scoreboard", ("algo", "scoreboard")),
+        ("If one bank falls, do the others follow?", "How closely the banks move together, and who leads.", "See the links", ("data", "corr")),
+    ]):
+        with st.container(key=f"wl_ask{k}"):
+            st.markdown(f'<div class="ask"><b>{t}</b><span>{d}</span></div>', unsafe_allow_html=True)
+            st.button(btn, key=f"wlb_ask{k}", icon=":material/arrow_forward:", on_click=nav, args=go_, width="stretch")
+
+    st.markdown(
+        '<div class="fine"><b style="color:#fff">Good to know.</b> Prices come from Yahoo Finance. Bank accounts come from Bloomberg and annual reports, FY2016 to '
+        f"FY{end}. Finlytix is a student project from NMIMS Bengaluru for learning. It is not SEBI-registered investment advice, and no model can know the future.</div>",
+        unsafe_allow_html=True,
+    )
+
+
+if st.session_state.section == "welcome":
+    if st.session_state.get("turn_n", 0) % 2:
+        st.empty()
+    with st.container(key=f"pg_{st.session_state.get('turn_dir', 'fwd')}{st.session_state.get('turn_n', 0) % 2}"):
+        page_welcome()
+    st.stop()
 
 
 # ---------------------------------------------------------------------------
@@ -2129,6 +2313,7 @@ def page_home():
 
     corr = an.daily_returns(prices).corr().values[np.triu_indices(len(BANKS), 1)].mean()
     tiles = [
+        ("ml", "Buy, hold or sell? Three machine learning models and three plain checks give one suggestion, with reasons.", "3 ML algorithms"),
         ("portfolio", "The best mix of banks, the efficient frontier and a forecast of what it could be worth.", f"{len(VIEWS['portfolio'])} views"),
         ("ardl", "Does one bank's move affect the others?", f"Average correlation {corr:.2f}"),
         ("algo", "Four trading rules tested against simply holding the shares.", f"{len(an.STRATEGY_DEFAULTS)} strategies on {len(BANKS)} banks"),
@@ -4100,6 +4285,9 @@ def quote_card(lab: str, name: str, row, spark: pd.Series | None, money: bool = 
 
 
 def page_market(v: str):
+    if v == "value":
+        page_value()
+        return
     if v == "live":
         is_open, now = market_status()
         st.markdown(
@@ -5051,6 +5239,417 @@ def page_research(v: str):
 
 
 # ===========================================================================
+# LIVE VALUATION — P/E and P/B from the live price and the latest accounts
+# ===========================================================================
+def value_now(names: list) -> tuple:
+    """({bank: live ratios}, "live" or "offline").
+
+    The four banks with uploaded accounts: take the P/B and P/E on 31 March and move them by how far the price has
+    moved since. This needs only prices, so it keeps working when Yahoo doesn't send accounts. Other banks use Yahoo."""
+    f = fundamentals()
+    q, src = get_quotes({b: ticker_of(b) for b in names})
+    try:
+        yr = fetch_year(tuple(ticker_of(b) for b in names))
+    except Exception:
+        yr = None
+    others, accounts = [b for b in names if b not in set(f["bank"])], {}
+    if others and yr is not None:
+        try:
+            accounts = fetch_statements(tuple(ticker_of(b) for b in others))
+        except Exception:
+            pass
+    out = {}
+    for b in names:
+        s = yr["Close"][ticker_of(b)].dropna() if yr is not None else pd.Series(dtype=float)
+        if not len(s):
+            s = prices_all[b].dropna()
+        price = float(q.loc[b, "last"]) if b in q.index else float(s.iloc[-1])
+        r = {"price": price, "day": float(q.loc[b, "pct"]) if b in q.index else np.nan, "pb": np.nan, "pe": np.nan,
+             "mcap": np.nan, "roe": np.nan, "gnpa": np.nan, "crar": np.nan, "dy": np.nan, "hist": None, "fy": ""}
+        if yr is not None:
+            r["dy"] = float(yr["Dividends"][ticker_of(b)].loc[s.index[-1] - pd.DateOffset(years=1):].fillna(0).sum()) / price
+        if b in others:
+            if ticker_of(b) in accounts:
+                x = bank_ratios(ticker_of(b), yr, *accounts[ticker_of(b)])
+                r.update(pb=x["P/B"], pe=x["P/E"], mcap=x["Mkt cap (₹ cr)"], roe=x["ROE"] * 100, fy=x["FY"])
+        else:
+            h = f[f["bank"] == b]
+            a, day0 = h.iloc[-1], pd.Timestamp(int(h["fy"].iloc[-1]), 3, 31)
+            then = s.loc[:day0]
+            r.update(hist=h, roe=a["roe"], gnpa=a["gnpa"], crar=a["crar"], fy=f"FY{int(a['fy']) % 100}")
+            if len(then) and (day0 - then.index[-1]).days < 10:
+                k = price / float(then.iloc[-1])
+                r.update(pb=a["pb"] * k, mcap=a["mcap"] * k, pe=a["mcap"] * k / a["net_profit"] if a["net_profit"] > 0 else np.nan)
+        out[b] = r
+    return out, src
+
+
+def page_value():
+    @st.fragment(run_every=60 if market_status()[0] else None)
+    def board():
+        val, src = value_now(BANKS)
+        ok = np.isfinite
+        n_ = lambda x, f_: format(x, f_) if ok(x) else "–"
+        cards = ""
+        for b, r in val.items():
+            rank = ml.price_rank(r["pb"], r["hist"]["pb"]) if r["hist"] is not None else np.nan
+            track = ""
+            if ok(rank):
+                past = r["hist"]["pb"].dropna()
+                at = min(max((r["pb"] - past.min()) / (past.max() - past.min()), 0), 1) * 100
+                word = "low" if rank < 1 / 3 else "high" if rank > 2 / 3 else "in the middle"
+                track = (f'<small>P/B now against its last {len(past)} year-ends</small><div class="vl-t"><i style="left:{at:.0f}%"></i></div>'
+                         f'<div class="vl-e"><span>Lowest {past.min():.2f}</span><span>Highest {past.max():.2f}</span></div>'
+                         f"<p>That is <b>{word}</b> for this bank. It was cheaper than this at {round(rank * len(past))} of {len(past)} year-ends.</p>")
+            earn = f"<p>Every ₹100 of shares earns the bank about <b>₹{100 / r['pe']:.1f}</b> of profit a year.</p>" if ok(r["pe"]) else ""
+            day = f' {"▲" if r["day"] >= 0 else "▼"} {abs(r["day"]):.2%}' if ok(r["day"]) else ""
+            cards += (f'<div class="vl-c" style="--c:{color_map[b]}"><h4>{SYM_TO_NAME.get(b, b)}</h4><small>₹{r["price"]:,.2f}{day}</small>'
+                      f'<div class="vl-n"><div>P/E<b>{n_(r["pe"], ".1f")}</b></div><div>P/B<b>{n_(r["pb"], ".2f")}</b></div></div>{track}{earn}</div>')
+        st.markdown(f'<div class="vl">{cards}</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="fine" style="margin-top:12px">{"Prices update every minute while NSE is open." if src == "live" else "Yahoo Finance is not responding, so these use the last saved prices."} '
+                    "P/E uses the latest full year's profit, so it can differ from sites that use the last four quarters.</div>", unsafe_allow_html=True)
+
+    board()
+    val, _ = value_now(BANKS)
+    known = {b: r for b, r in val.items() if r["hist"] is not None and r["hist"]["pb"].notna().any()}
+    if known:
+        fig = go.Figure()
+        for b, r in known.items():
+            h = r["hist"].dropna(subset=["pb"])
+            x, y = [f"FY{int(v) % 100}" for v in h["fy"]], list(h["pb"])
+            if np.isfinite(r["pb"]):
+                x, y = x + ["Now"], y + [r["pb"]]
+            fig.add_trace(go.Scatter(x=x, y=y, name=b, mode="lines+markers", line=dict(color=color_map[b], width=2.6), marker=dict(size=8),
+                                     hovertemplate=f"{b}, %{{x}}: P/B %{{y:.2f}}<extra></extra>"))
+        fig.add_hline(y=1, line=dict(color=MUTED, dash="dot"), annotation_text="Price = net assets", annotation_position="top left")
+        fig.update_xaxes(type="category", categoryorder="array", categoryarray=[f"FY{y % 100}" for y in sorted(fundamentals()["fy"].unique())] + ["Now"])
+        fig.update_layout(title="How the price tag changed: P/B at each year-end", yaxis_title="P/B", legend=dict(orientation="h", y=-0.14))
+        chart(fig, 470)
+        dear = max(known, key=lambda b: known[b]["hist"]["pb"].max())
+        top = known[dear]["hist"].set_index("fy")["pb"]
+        insight("What the ratios tell you", [
+            "<b>P/B</b> is the price for each ₹1 the bank owns after paying its debts. For banks it is usually more useful than P/E, because a bank's assets are mostly money.",
+            "<b>P/E</b> is the price for each ₹1 of yearly profit. It stops working in years when the bank makes a loss.",
+            f"The highest point here is <b>{dear}</b> at {top.max():.2f} in FY{int(top.idxmax()) % 100}.",
+        ], "a line far above its own past means buyers are paying more than usual. A low line can be a bargain or a warning, so check bad loans too.")
+    tbl = pd.DataFrame({b: {"P/E": r["pe"], "P/B": r["pb"], "Dividend yield": r["dy"] * 100, "ROE": r["roe"], "Bad loans": r["gnpa"],
+                            "CRAR": r["crar"], "Market cap": round(r["mcap"]) if np.isfinite(r["mcap"]) else np.nan} for b, r in val.items()}).T.astype(float)
+    tbl.insert(0, "Bank", [SYM_TO_NAME.get(b, b) for b in tbl.index])
+    nc = st.column_config.NumberColumn
+    st.dataframe(tbl, hide_index=True, width="stretch", column_config={
+        "P/E": nc(format="%.1f", help="Price for each ₹1 of yearly profit. Lower is cheaper."),
+        "P/B": nc(format="%.2f", help="Price for each ₹1 of net assets. Lower is cheaper."),
+        "Dividend yield": nc(format="%.1f%%", help="Dividends paid in the last year, as a share of the price."),
+        "ROE": nc(format="%.1f%%", help="Yearly profit as a share of the owners' money. Higher is better."),
+        "Bad loans": nc("Bad loans (GNPA)", format="%.1f%%", help="Share of all loans that borrowers have stopped repaying. Lower is better."),
+        "CRAR": nc("Safety capital (CRAR)", format="%.1f%%", help="Money kept aside to absorb losses. Higher is safer."),
+        "Market cap": nc("Market cap (₹ cr)", format="localized"),
+    })
+
+
+# ===========================================================================
+# SMART SUGGESTIONS — machine learning and advice
+# ===========================================================================
+@st.cache_data(show_spinner="Training and testing three models…", max_entries=24)
+def c_ml(q: str, px_: pd.DataFrame | None):
+    return ml.answer(q, ml.load_fundamentals(), px_)
+
+
+def ml_result(q: str):
+    return c_ml(q, prices_all if ml.QUESTIONS[q]["kind"] == "daily" else None)
+
+
+def fy_span(res) -> str:
+    y = int(res["latest"]["when"].max())
+    return f"1 April {y} to 31 March {y + 1}"
+
+
+def ml_question():
+    """The question picker shared by the four model pages. Stops the page politely if the models can't run."""
+    init("p_ml_q", "year_up")
+    st.radio("What do you want to predict?", list(ml.QUESTIONS), key="p_ml_q", format_func=lambda k: ml.QUESTIONS[k]["ask"], horizontal=True)
+    q = st.session_state.p_ml_q
+    res = ml_result(q)
+    if res is None:
+        st.info("There isn't enough price history for these banks to train the models. Choose another question, or other banks in Settings.")
+    return q, ml.QUESTIONS[q], res
+
+
+def page_advice():
+    for k, v in {"p_ad_bank": BANKS[0], "p_ad_own": "No, I'm thinking of buying", "p_ad_style": list(ml.STYLES)[0],
+                 "p_ad_time": "1 to 3 years", "p_ad_amt": 100000, "p_ad_loss": 20000}.items():
+        init(k, v)
+    ss = st.session_state
+    if ss.p_ad_bank not in BANKS:
+        ss.p_ad_bank = BANKS[0]
+    c = st.columns(3, gap="medium")
+    c[0].selectbox("Which bank?", BANKS, key="p_ad_bank", format_func=lambda b: SYM_TO_NAME.get(b, b))
+    c[1].selectbox("Do you own it already?", ["No, I'm thinking of buying", "Yes, I own it"], key="p_ad_own")
+    c[2].selectbox("What matters most to you?", list(ml.STYLES), key="p_ad_style", help="This makes one of the signals count double.")
+    owns = ss.p_ad_own.startswith("Yes")
+    c = st.columns(3, gap="medium")
+    c[0].number_input("Worth of shares you own (₹)" if owns else "Amount you want to invest (₹)", 1000, 100000000, step=5000, key="p_ad_amt")
+    c[1].number_input("Most you could bear to lose (₹)", 500, 100000000, step=1000, key="p_ad_loss",
+                      help="If the share falls badly, how much could you lose without it hurting your plans?")
+    c[2].selectbox("When will you need this money?", ["Under 1 year", "1 to 3 years", "After 3 years"], key="p_ad_time")
+
+    year, month, wild = ml_result("year_up"), ml_result("month_up"), ml_result("month_wild")
+    val, src = value_now(BANKS)
+    f = fundamentals()
+
+    def judge(b):
+        h = f[f["bank"] == b]
+        s_ = ml.signals(prices_all[b], h if len(h) else None, val[b]["pb"], year, month, b)
+        return s_, ml.verdict(s_, owns, ss.p_ad_style, ss.p_ad_time)
+
+    b = ss.p_ad_bank
+    name, now = SYM_TO_NAME.get(b, b), val[b]["price"]
+    sig, vd = judge(b)
+    rk = ml.risk_facts(prices_all[b])
+    amt, bear = float(ss.p_ad_amt), float(ss.p_ad_loss)
+    cap = min(amt, bear / abs(rk["worst"]))
+    cap = cap if cap < 1000 else float(int(cap // 500) * 500)
+    at = (np.clip(vd["score"], -1, 1) + 1) / 2 * 100
+    zones = [("bad", "#f87171"), ("mid", "#94a3b8"), ("good", "#4ade80")]
+    st.markdown(
+        f'<div class="vd"><div><small>{name}, ₹{now:,.2f}{"" if src == "live" else " (last saved price)"}</small><h2>{vd["title"]}</h2><p>{vd["line"]}'
+        + (" You may need this money within a year, so the app is stricter." if vd["soon"] else "")
+        + '</p><div class="vd-bar">' + "".join(f'<div class="{"on" if z == vd["call"] else ""}" style="background:{c_}"></div>' for z, c_ in zones)
+        + f'<i style="left:{at:.1f}%"></i></div><div class="vd-key"><span>Against</span><span>Mixed</span><span>For</span></div></div>'
+        f'<div class="vd-m"><div><b>{inr(amt * abs(rk["worst"]))}</b>what {inr(amt)} would have lost in its worst fall of the last {rk["years"]:.0f} years ({rk["worst"]:.0%})</div>'
+        f'<div><b>{inr(amt * abs(rk["bad_month"]))}</b>lost in a bad month. About 1 month in 20 was this bad or worse</div>'
+        f'<div><b>{inr(cap)}</b>is the most to keep in this one share, if you can only bear to lose {inr(bear)}</div></div></div>',
+        unsafe_allow_html=True,
+    )
+
+    rows = ""
+    for s_ in sig:
+        x, w = s_["score"], vd["weights"][s_["name"]]
+        bar = "" if x is None else (f'<i style="{"left" if x >= 0 else "right"}:50%;width:{abs(x) * 50:.0f}%;background:{GAIN if x >= 0 else LOSS}"></i>')
+        tag = "no data" if x is None else "not counted" if w == 0 else f"counts {w:g}×" if w != 1 else "counts once"
+        rows += (f'<div class="sg-r {"off" if w == 0 else ""}"><b>{s_["name"]}<small>{tag}</small></b><div class="sg-ax">{bar}</div><p>{s_["why"]}</p></div>')
+    st.markdown(sec_title("Why the app says this", "bulb") + '<div class="sec-note">Green bars are for owning the share and red bars are against it.</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="sg">{rows}</div>', unsafe_allow_html=True)
+
+    bumpy = float(wild["probs"].loc[b].mean()) if wild and wild["trusted"] and b in wild["probs"].index else None
+    parts = 4 if bumpy is not None and bumpy > 0.6 else 3
+    if owns:
+        extra = amt - cap
+        steps = {
+            "good": [f"Keep your shares. Nothing here says you need to act.",
+                     f"Your holding is {inr(extra)} above the most you should risk here, so don't add more." if extra > 500 else "If you want to add, do it in small parts over a few months."],
+            "mid": ["Keep what you have, and don't add more for now.",
+                    f"Moving {inr(extra)} elsewhere would keep your worst-case loss near {inr(bear)}." if extra > 500 else "Your holding is already within the loss you said you can bear."],
+            "bad": [f"Consider selling about {inr(extra)}. What's left could then fall as badly as before without costing you more than about {inr(bear)}." if extra > 500
+                    else "Consider selling a third first, rather than everything at once. You can always sell more later.",
+                    "Check how long you've held the shares. Gains on shares held over 12 months are usually taxed less."],
+        }[vd["call"]]
+    else:
+        steps = {
+            "good": [f"Put in no more than {inr(cap)}." + (f" Keep the other {inr(amt - cap)} somewhere safer." if amt - cap > 500 else ""),
+                     f"Split it into {parts} equal parts of about {inr(cap / parts)} and buy one each month, so one bad day doesn't decide your price."],
+            "mid": ["Don't buy yet. A fixed deposit or liquid fund can hold the money while you wait.",
+                    f"If you still want to start, keep it small: about {inr(cap / parts)}."],
+            "bad": ["Leave this one for now and compare the other banks below.", "Look again after the next yearly results or a clear change in price."],
+        }[vd["call"]]
+    steps.append("Don't put everything in banks. They tend to fall together, so spread your money across other kinds of companies too.")
+    watch, pbh = [], val[b]["hist"]["pb"].dropna() if val[b]["hist"] is not None else pd.Series(dtype=float)
+    if len(pbh) >= 4 and np.isfinite(val[b]["pb"]) and val[b]["pb"] > 0:
+        fair = now * pbh.median() / val[b]["pb"]
+        watch.append(f"<b>Price tag:</b> at ₹{fair:,.2f} its P/B would be {pbh.median():.2f}, its usual level. "
+                     + (f"That is {1 - fair / now:.0%} below today's price." if fair < now else f"Today's price is already {1 - now / fair:.0%} below that."))
+    avg200 = prices_all[b].rolling(200, min_periods=120).mean().iloc[-1]
+    if np.isfinite(avg200):
+        watch.append(f"<b>Trend:</b> the 200-day average is ₹{avg200:,.2f}. {'Falling below' if now > avg200 else 'Rising above'} it would {'weaken' if now > avg200 else 'improve'} the trend signal.")
+    if val[b]["hist"] is not None and val[b]["gnpa"] < 3:
+        watch.append(f"<b>Bank health:</b> bad loans are {val[b]['gnpa']:.1f}% now. A rise above 3% would weaken this signal.")
+    c1, c2 = st.columns(2, gap="medium")
+    c1.markdown('<div class="todo"><h3>What you can do next</h3><ol>' + "".join(f"<li>{x}</li>" for x in steps) + "</ol></div>", unsafe_allow_html=True)
+    c2.markdown('<div class="todo"><h3>What would change this</h3><ul>' + ("".join(f"<li>{x}</li>" for x in watch) or "<li>A clear move in the share price.</li>") + "</ul></div>", unsafe_allow_html=True)
+    c1, c2 = st.columns(2, gap="medium")
+    c1.button("Set a price alert", key="ad_alert", icon=":material/notifications:", on_click=nav, args=("research", "alerts"), width="stretch")
+    c2.button("See the best split between banks", key="ad_split", icon=":material/donut_large:", on_click=nav, args=("portfolio", "weights"), width="stretch")
+
+    ranked = sorted(((judge(x)[1], x) for x in BANKS), key=lambda t: -t[0]["score"])
+    line = lambda v_, x: (f'<div class="sg-r"><b>{x}<small>{SYM_TO_NAME.get(x, "")}</small></b><div class="sg-ax"><i style="{"left" if v_["score"] >= 0 else "right"}:50%;'
+                          f'width:{min(abs(v_["score"]), 1) * 50:.0f}%;background:{GAIN if v_["score"] >= 0 else LOSS}"></i></div><p><b>{v_["title"]}</b> (score {v_["score"]:+.2f})</p></div>')
+    st.markdown(sec_title("All your banks, by the same rules", "compare"), unsafe_allow_html=True)
+    st.markdown('<div class="sg">' + "".join(line(*t) for t in ranked) + "</div>", unsafe_allow_html=True)
+
+    used = [(s_["name"], s_["score"], vd["weights"][s_["name"]]) for s_ in sig if s_["score"] is not None and vd["weights"][s_["name"]] > 0]
+    explain(
+        "How the score is worked out",
+        ["Each signal gets a score from −1 (against) to +1 (for). The app takes their average, and a signal that counts double is included twice.",
+         f"Above {ml.BUY_AT:+.2f} is <b>for</b>, below {ml.SELL_AT:+.2f} is <b>against</b>, and anything between is <b>mixed</b>.",
+         "A machine learning signal counts only if at least two of the three models beat plain guessing in testing. The yearly models get half a vote, because ten years is little to learn from."],
+        [("Weighted scores", " + ".join(f"{n} {x:+.2f} × {w:g}" for n, x, w in used)),
+         ("Average", f"{sum(x * w for _, x, w in used):+.2f} ÷ {vd['total']:g} = <b>{vd['raw']:+.2f}</b>") if used else None,
+         ("Money needed within a year", f"{vd['raw']:+.2f} − 0.25 = <b>{vd['score']:+.2f}</b>") if vd["soon"] else None,
+         ("Most to keep in this share", f"{inr(bear)} ÷ {abs(rk['worst']):.1%} = {inr(bear / abs(rk['worst']))}, rounded down and never more than your {inr(amt)}: <b>{inr(cap)}</b>")],
+        note="The cut-offs and weights are our own judgement. They have not been tested as a trading strategy.",
+    )
+    st.markdown('<div class="fine">This is a learning tool, not SEBI-registered investment advice. Past falls are not a limit: a share can fall further than it ever has. '
+                "Please speak to a registered adviser before making a big decision.</div>", unsafe_allow_html=True)
+
+
+def ml_tree_fig(res, spec, b):
+    nodes, on = {n["id"]: n for n in res["tree"]}, set(res["path"][b])
+    deep = max(n["depth"] for n in nodes.values())
+    fig = go.Figure()
+    for lit in (False, True):  # the bank's own path is drawn last, on top
+        for n in nodes.values():
+            up = nodes.get(n["parent"])
+            if up is None or (n["id"] in on) != lit:
+                continue
+            fig.add_trace(go.Scatter(x=[up["x"], n["x"]], y=[-up["depth"], -n["depth"]], mode="lines", showlegend=False, hoverinfo="skip",
+                                     line=dict(color=TEAL if lit else "#cbd5e1", width=5 if lit else 2)))
+            fig.add_annotation(x=(up["x"] + n["x"]) / 2, y=-(up["depth"] + n["depth"]) / 2, text="Yes" if n["side"] == "yes" else "No", showarrow=False,
+                               bgcolor="#ffffff", font=dict(size=12, color=TEAL if lit else MUTED))
+    small = deep >= 3
+    for n in nodes.values():
+        lit = n["id"] in on
+        if n["leaf"]:
+            txt = f"<b>{n['yes']:.0%}</b>{'<br>' if small else ' '}{spec['yes']}<br>{n['n']} cases"
+            bg = "#dcfce7" if n["yes"] >= 0.5 else "#fee2e2"
+        else:
+            nm, fm = ml.FEATURES[n["feat"]]
+            txt = (nm.replace(" ", "<br>", 1) if small and n["depth"] > 1 else nm) + f"<br><b>{fm.format(n['cut'])} or less?</b>"
+            bg = "#ffffff"
+        fig.add_annotation(x=n["x"], y=-n["depth"], text=txt, showarrow=False, bgcolor=bg, bordercolor=TEAL if lit else "#cbd5e1",
+                           borderwidth=3 if lit else 1, borderpad=7, font=dict(size=11 if small else 13, color=INK))
+    fig.update_xaxes(visible=False, range=[0, 1])
+    fig.update_yaxes(visible=False, range=[-deep - 0.35, 0.3])
+    return fig
+
+
+def page_ml(v: str):
+    if v == "advice":
+        page_advice()
+        return
+    q, spec, res = ml_question()
+    if res is None:
+        return
+    tests, probs, yearly = res["tests"], res["probs"], spec["kind"] == "yearly"
+    names = lambda b: SYM_TO_NAME.get(b, b)
+    span = fy_span(res) if yearly else "the next 21 trading days"
+    source_ = (f"{res['n_learn']} bank-years of accounts from the four uploaded files" if yearly
+               else f"{res['n_learn']:,} days of prices from {', '.join(probs.index)}")
+    n_pass = int(tests["passed"].sum())
+    trust = (f"{n_pass} of 3 models beat plain guessing in testing" + (", so these are worth a look." if res["trusted"] else ". Don't act on these predictions."))
+
+    if v == "predict":
+        cards = ""
+        for b in sorted(probs.index, key=lambda x: -probs.loc[x].mean()):
+            p = float(probs.loc[b].mean())
+            votes = int((probs.loc[b] >= 0.5).sum())
+            lines = "".join(f'<div class="vl-e" style="font-size:.9rem;margin-top:7px"><span>{m}</span><b style="color:{INK}">{x:.0%}</b></div>' for m, x in probs.loc[b].items())
+            cards += (f'<div class="vl-c" style="--c:{color_map.get(b, TEAL)}"><h4>{names(b)}</h4><small>Average chance it will {spec["yes"]}</small>'
+                      f'<div class="pick-n" style="font-size:2.3rem;color:{GAIN if (p >= .5) == (q != "month_wild") else LOSS}">{p:.0%}</div>{lines}'
+                      f'<p>{votes} of 3 models say it will {spec["yes"]}.</p></div>')
+        st.markdown(f'<div class="sec-note"><b>Period: {span}.</b> {trust}</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="vl">{cards}</div>', unsafe_allow_html=True)
+        long_ = probs.reset_index(names="Bank").melt("Bank", var_name="Model", value_name="p")
+        fig = go.Figure()
+        for m, c_ in zip(ml.MODELS, (TEAL, AMBER, INDIGO)):
+            d = long_[long_["Model"] == m]
+            fig.add_trace(go.Bar(x=d["Bank"], y=d["p"], name=m, marker_color=c_, text=[f"{x:.0%}" for x in d["p"]], textposition="outside", cliponaxis=False))
+        fig.add_hline(y=0.5, line=dict(color=MUTED, dash="dot"), annotation_text="50%: a coin toss", annotation_position="top right")
+        fig.update_layout(title=spec["ask"], barmode="group", legend=dict(orientation="h", y=-0.14))
+        fig.update_yaxes(tickformat=".0%", range=[0, 1.08])
+        chart(fig, 430)
+        gap = probs.max(axis=1) - probs.min(axis=1)
+        insight("In plain words", [
+            f"The models learned from {source_}.",
+            f"They disagree most on <b>{names(gap.idxmax())}</b>, where their answers are {gap.max() * 100:.0f} points apart. The wider the gap, the less sure anyone should be." if len(probs) > 1 else "",
+            "This financial year is already under way, and the models only know the accounts up to 31 March." if yearly else "",
+        ], "a bar above the dotted line means the model thinks yes is more likely than no.")
+        explain("The three models, simply", [
+            "<b>Logistic regression</b> gives each clue some points for or against, adds them up and turns the total into a chance.",
+            "<b>Decision tree</b> asks a few yes/no questions, one after another, like a doctor narrowing down an illness.",
+            "<b>Random forest</b> grows hundreds of different trees and averages their answers, so one odd tree can't mislead you.",
+        ])
+
+    elif v == "tree":
+        init("p_ml_bank", probs.index[0])
+        if st.session_state.p_ml_bank not in probs.index:
+            st.session_state.p_ml_bank = probs.index[0]
+        st.selectbox("Follow the path for", list(probs.index), key="p_ml_bank", format_func=names)
+        b = st.session_state.p_ml_bank
+        fig = ml_tree_fig(res, spec, b)
+        fig.update_layout(title=f"The path {b} takes")
+        chart(fig, 560)
+        by_id, steps = {n["id"]: n for n in res["tree"]}, []
+        for i in res["path"][b]:
+            n = by_id[i]
+            if n["leaf"]:
+                steps.append(f"So the tree gives a <b>{n['yes']:.0%}</b> chance it will {spec['yes']}. In {n['n']} similar past cases, that is how often it did.")
+            else:
+                nm, fm = ml.FEATURES[n["feat"]]
+                x = float(res["latest"].loc[b, n["feat"]])
+                steps.append(f"{nm} is <b>{fm.format(x)}</b>, and the question is whether it is {fm.format(n['cut'])} or less: <b>{'yes' if x <= n['cut'] else 'no'}</b>.")
+        insight(f"{names(b)}, step by step", steps, "start at the top and follow the teal line. Green boxes lean towards yes and red boxes lean towards no.")
+
+    elif v == "drivers":
+        lab = lambda s_: [ml.FEATURES[k][0] for k in s_.index]
+        imp, coef = res["importance"].sort_values(), res["coef"].reindex(res["coef"].abs().sort_values().index)
+        c1, c2 = st.columns(2, gap="medium")
+        with c1:
+            fig = go.Figure(go.Bar(x=imp.values, y=lab(imp), orientation="h", marker_color=INDIGO, text=[f"{x:.0%}" for x in imp], textposition="outside", cliponaxis=False))
+            fig.update_layout(title="Random forest: share of attention")
+            fig.update_xaxes(visible=False, range=[0, imp.max() * 1.18])
+            fig.update_yaxes(automargin=True)
+            chart(fig, 430)
+        with c2:
+            fig = go.Figure(go.Bar(x=coef.values, y=lab(coef), orientation="h", marker_color=[GAIN if x >= 0 else LOSS for x in coef],
+                                   text=[f"{x:+.2f}" for x in coef], textposition="outside", cliponaxis=False))
+            fig.update_layout(title="Logistic regression: pushes for and against")
+            edge = coef.abs().max() * 1.3
+            fig.update_xaxes(visible=False, range=[-edge, edge])
+            fig.update_yaxes(automargin=True)
+            chart(fig, 430)
+        top, push = ml.FEATURES[imp.index[-1]][0], coef.index[-1]
+        insight("What stands out", [
+            f"The random forest relies most on <b>{top}</b>.",
+            f"In the logistic regression, a higher <b>{ml.FEATURES[push][0]}</b> pushes the answer most strongly towards {'yes' if coef.iloc[-1] > 0 else 'no'}.",
+            "These are patterns in past data. They don't prove that one thing causes the other.",
+        ], "on the left, longer bars were used more. On the right, green pushes towards yes and red towards no.")
+
+    elif v == "score":
+        base = float(tests["base"].iloc[0])
+        fig = go.Figure(go.Bar(x=list(tests.index), y=tests["accuracy"].astype(float), width=0.5, marker_color=[TEAL if p else "#94a3b8" for p in tests["passed"]],
+                               text=[f"{x:.0%}" for x in tests["accuracy"]], textposition="outside", cliponaxis=False))
+        fig.add_hline(y=base, line=dict(color=LOSS, dash="dash", width=2))
+        fig.update_layout(title=f"How often each model was right (dashed line: plain guessing, {base:.0%})")
+        fig.update_yaxes(tickformat=".0%", range=[0, 1])
+        chart(fig, 430)
+        best = tests["accuracy"].astype(float).idxmax()
+        when = f"FY{int(res['test_from']) + 1} to FY{int(res['test_to']) + 1}" if yearly else f"{res['test_from']:%b %Y} to {res['test_to']:%b %Y}"
+        insight("The result", [
+            f"<b>{n_pass} of 3 models passed.</b> " + ("They count towards the suggestion." if res["trusted"] and q in ("year_up", "month_up") else "They look useful, with care." if res["trusted"] else "The app doesn't use them in its suggestions."),
+            f"The most accurate was <b>{best}</b>, right {tests.loc[best, 'accuracy']:.0%} of the time over {when}.",
+            (f"There were only {res['n_test']} test cases, and the banks often move together. One or two different results would change these scores a lot." if yearly
+             else "Days next to each other share most of the same month, so there is much less evidence here than the number of days suggests."),
+        ], "a teal bar passed the test and a grey bar did not. The red line is what you'd score by always giving the same answer.")
+        t = tests.astype({"tp": int, "fp": int, "fn": int, "tn": int})
+        show = pd.DataFrame({
+            "Right": [f"{r.tp + r.tn:,} of {res['n_test']:,}" for r in t.itertuples()],
+            f"Said it would {spec['yes']}, and was right": [f"{r.tp:,} of {r.tp + r.fp:,}" for r in t.itertuples()],
+            f"Said it would {spec['no']}, and was right": [f"{r.tn:,} of {r.tn + r.fn:,}" for r in t.itertuples()],
+            "AUC": [f"{x:.2f}" for x in tests["auc"].astype(float)],
+            "Passed": ["Yes" if p else "No" for p in tests["passed"]],
+        }, index=tests.index)
+        st.dataframe(show, width="stretch")
+        r = t.loc[best]
+        explain("How the test works", [
+            "The models learn only from the past and then predict a period they have never seen. The app moves forward in time and repeats this, the way you would have used them in real life.",
+            "To pass, a model must beat plain guessing by at least 3 points and have an AUC of 0.55 or more. AUC measures how well it ranks likely cases above unlikely ones: 0.50 is a coin toss and 1.00 is perfect.",
+        ], [("Accuracy of the best model", f"({r['tp']:,} + {r['tn']:,}) ÷ {res['n_test']:,} = <b>{r['accuracy']:.1%}</b>"),
+            ("Plain guessing", f"always giving the more common answer = <b>{base:.1%}</b>"),
+            ("Edge over guessing", f"{r['accuracy']:.1%} − {base:.1%} = <b>{(r['accuracy'] - base) * 100:+.1f} points</b>")],
+            note="Share prices are very hard to predict. If a website shows you 95% accuracy, it has usually tested its model on data it had already seen.")
+
+
+# ===========================================================================
 # ROUTER
 # ===========================================================================
 sec, view = st.session_state.section, st.session_state.view
@@ -5058,13 +5657,14 @@ _turn = st.session_state.get("turn_n", 0) % 2
 if _turn:
     st.empty()  # shifts the page's slot, so the browser builds a fresh page and plays the animation
 with st.container(key=f"pg_{st.session_state.get('turn_dir', 'fwd')}{_turn}"):
-    if sec == "home" or sec not in SECTIONS:
+    if sec not in SECTIONS:
         page_home()
     elif view is None:
         page_folder(sec)
     else:
         view_header(sec, view)
         {
+            "ml": page_ml,
             "market": page_market,
             "research": page_research,
             "data": page_data,
