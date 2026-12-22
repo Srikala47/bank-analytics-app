@@ -6,3 +6,4 @@ scipy>=1.11
 statsmodels>=0.14.4
 plotly>=5.22
 matplotlib>=3.8
+scikit-learn>=1.4
